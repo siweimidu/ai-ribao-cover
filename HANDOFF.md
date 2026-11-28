@@ -114,3 +114,12 @@ press/swiss × 7 画幅 = **14 例逐像素 0 差异**；拖拽/选择/缩放链
 2. 多选整体缩放没有实现（审计标 N/A）——要做得先决定「按联合框还是按主选缩放」。
 3. GitHub Pages 是静态托管，出图（api/render）只有本地服务可用；线上只能预览与导出 JSON/HTML。
 4. skills 的 `.foot` 只有 CSS 没有元素，所以「底部行」字段没做。
+
+## 本机目录与 git
+
+这台机器上的 `ai-ribao-cover` 是 **tar 解包目录（没有 .git）**：本仓库的每次推送都是走 GitHub Data API 直推的。
+要正常用 git（pull / diff / 开分支），把仓库重新 clone 到别处：
+
+    git clone https://github.com/siweimidu/ai-ribao-cover.git
+
+改完再按 `docs/skill-engine.md` 跑 sync + 对拍，推回 main 后 Pages 会自动重建（约 1 分钟）。
