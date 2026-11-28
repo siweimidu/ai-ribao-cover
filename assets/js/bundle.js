@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-28T19:11:54.919Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-28T19:39:16.983Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3278,7 +3278,7 @@ function hexToRgba(hex, alpha){
 }
 const FONT = '"MiSans Heavy","Microsoft YaHei",sans-serif';
 
-function iconUrl(p){ return /^data:/i.test(String(p)) ? String(p) : encodeURI('/assets/icons/' + String(p).replace('#','/') + '.png'); }
+function iconUrl(p){ return /^data:/i.test(String(p)) ? String(p) : encodeURI('assets/icons/' + String(p).replace('#','/') + '.png'); }
 function measure(text, size){
   const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
   svg.setAttribute('width','3200'); svg.setAttribute('height', String(Math.ceil(size * 2)));
@@ -3386,7 +3386,7 @@ function renderCover(data){
   bg.className = 'bg';
   bg.style.backgroundImage = data.__bgData
     ? `url("${data.__bgData}")`
-    : `url("${encodeURI('/assets/backgrounds/' + data.bg + '.png')}")`;
+    : `url("${encodeURI('assets/backgrounds/' + data.bg + '.png')}")`;
   stage.appendChild(bg);
 
   const primaryIcon = data.icon;

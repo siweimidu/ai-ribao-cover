@@ -56,6 +56,9 @@ let renderJs = once(
   "const stage = window.__SKSTAGE || document.getElementById('stage');",
   'stage 注入点'
 );
+/* GitHub Pages 是 /仓库名/ 子路径部署：绝对 /assets/... 会 404，必须相对 */
+renderJs = once(renderJs, "encodeURI('/assets/icons/'", "encodeURI('assets/icons/'", '图标路径');
+renderJs = once(renderJs, "encodeURI('/assets/backgrounds/'", "encodeURI('assets/backgrounds/'", '底纹路径');
 
 /* ---------- 3. 数据表 ---------- */
 const head = scriptRaw.slice(0, scriptRaw.indexOf('window.renderCover'));
