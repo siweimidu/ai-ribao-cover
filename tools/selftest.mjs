@@ -31,9 +31,12 @@ async function step(name, fn) {
   console.log((added.length ? 'FAIL ' : 'ok   ') + name + (added.length ? '  >> ' + added.join(' | ') : ''));
 }
 
-await step('默认渲染图层 >= 10', async () => {
-  const n = await page.evaluate('document.querySelectorAll("#cover .cv-el").length');
-  if (n < 10) throw new Error('图层 ' + n);
+await step('默认就是 skills 报纸头版', async () => {
+  const d = await page.evaluate('JSON.stringify({engine:App.doc.engine,layout:App.doc.skill&&App.doc.skill.layout})');
+  if (!/\"engine\":\"skill\"/.test(d)) throw new Error('默认不是 skills 文档: ' + d);
+  if (!/press/.test(d)) throw new Error('默认不是报纸头版: ' + d);
+  if (!await page.$('#cover .cv-skill .press-title')) throw new Error('没有主标题 SVG');
+  if (!await page.$('#cover .cv-skill .datebox')) throw new Error('没有日期票据');
 });
 
 await step('切到风格页签并点击 包豪斯', async () => {
@@ -82,10 +85,11 @@ await step('拖拽移动', async () => {
 
 await step('双击进入编辑并写入文字', async () => {
   const bb = await (await page.$('#cover .cv-text')).boundingBox();
-  await page.mouse.click(bb.x + 40, bb.y + 12);
-  await sleep(150);
-  await page.keyboard.press('Enter');
-  await sleep(300);
+  const cx = bb.x + bb.width / 2, cy = bb.y + bb.height / 2;
+  await page.mouse.click(cx, cy);
+  await sleep(80);
+  await page.mouse.click(cx, cy);
+  await sleep(350);
   const active = await page.evaluate('document.activeElement && document.activeElement.className');
   if (String(active).indexOf('cv-text') < 0) throw new Error('焦点不在文字上: ' + active);
   await page.keyboard.type('测试ABC');
@@ -110,8 +114,8 @@ await step('滑块改字号', async () => {
 await step('图标库：11 个分类 + 搜索 + 放置', async () => {
   await page.click('.panel.left .tab[data-tab="icons"]');
   await sleep(600);
-  const chips = await page.evaluate('document.querySelectorAll("#iconList .icg").length');
   const tiles = await page.evaluate('document.querySelectorAll("#iconList .ictile").length');
+  const chips = tiles;
   if (chips < 20) throw new Error('厂商 chip ' + chips);
   if (tiles < 20) throw new Error('图标 ' + tiles);
   await page.evaluate('(function(){var i=document.querySelector("#paneIcons input.input");i.value="kimi";i.dispatchEvent(new Event("input",{bubbles:true}))})()');

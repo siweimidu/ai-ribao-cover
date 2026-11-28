@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-01T17:09:08.244Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-28T19:11:54.919Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -1404,75 +1404,22 @@
       }
     },
 
-    /* 26 —— 报纸版式（cover-studio press） */
+    /* 26 —— 报纸头版（cover-studio press，像素级对齐 skills 真源） */
     {
-      id: 'press', name: '报纸版式', sub: 'cover-studio · 票据日期 + 巨型图标',
+      id: 'press', name: '报纸头版', sub: 'skills · press · 票据日期 + 巨型图标',
+      engine: 'skill', sk: 'press',
       t: { ink: '#14100a', orange: '#e8612a', yellow: '#ffc21a', navy: '#1f2c4e' },
-      bg: '#efe9dc', paperCfg: { on: false, opacity: 10, noise: 12, scale: 360 }, fx: [], dark: false,
-      title: { font: 'heavy', size: 96, weight: 900, lh: 1.06, ls: -.02, color: '#ffc21a', fit: true, maxH: 600,
-               stroke: 9, strokeColor: '#151515', stroke2: 4, stroke2Color: '#ffffff' },
-      decor: function (x) {
-        var t = x.t, L = x.L, c = x.c, Wd = x.W, Ht = x.H;
-        var k = function (v) { return Math.round(v * Wd / 1920); };
-        var iss = CV.todayIssue();
-        x.add(CV.S('edge', 'round', { x: 0, y: 0, w: Wd, h: Ht, color: '#fbf7ee', radius: 0, bw: k(24), bc: '#fbf7ee' }));
-        x.add(CV.S('edge2', 'round', { x: k(24), y: k(24), w: Wd - k(48), h: Ht - k(48), color: 'transparent', radius: 0, bw: k(2), bc: 'rgba(45,34,20,.28)' }));
-        x.add(CV.S('dbox', 'round', { x: k(64), y: k(30), w: k(350), h: k(196), color: 'rgba(251,244,232,.86)', radius: k(4), bw: k(4), bc: t.orange, rot: -3.5, shadow: k(7) + 'px ' + k(8) + 'px 0 rgba(232,97,42,.16)' }));
-        x.add(CV.T('ticket_y', iss.date.slice(0, 4), { x: k(56), y: k(58), w: k(348), size: k(54), font: 'heavy', weight: 900, align: 'center', color: t.orange, rot: -3.5, ls: .04 }));
-        x.add(CV.T('ticket_md', iss.date.slice(5).replace('.', '-'), { x: k(56), y: k(112), w: k(348), size: k(54), font: 'heavy', weight: 900, align: 'center', color: t.orange, rot: -3.5, ls: .04 }));
-        x.add(CV.T('ticket_issue', '第 ' + iss.issue + ' 期', { x: k(56), y: k(168), w: k(348), size: k(24), font: 'heavy', weight: 900, align: 'center', color: t.orange, rot: -3.5, ls: .06 }));
-        ['series', 'date'].forEach(function (r) { var l = find(L, r); if (l) l.opacity = 0; });
-        var mast = find(L, 'kicker');
-        if (mast) merge(mast, { x: k(420), y: k(4), w: k(1480), size: k(84), font: 'heavy', weight: 900, ls: .01, color: t.navy, text: 'AI日报 | 第 ' + iss.issue + ' 期', opacity: 1, stroke: k(6), strokeColor: '#ffffff' });
-        var hero = find(L, 'icon');   /* hero_icon_transparent */
-        if (hero) merge(hero, { x: k(6), y: k(330), w: k(680), h: k(680), blend: 'multiply', filter: 'drop-shadow(0 ' + k(14) + 'px ' + k(20) + 'px rgba(25,30,45,.26))' });
-        var ti = find(L, 'title');
-        if (ti) merge(ti, { x: k(710), y: k(360), w: k(1150), size: k(150), font: 'heavy', weight: 900, lh: 1.06, ls: -.02, color: t.yellow,
-          stroke: k(9), strokeColor: '#151515', stroke2: k(4), stroke2Color: '#ffffff', fit: true, maxH: k(600), align: 'left' });
-        var ft = find(L, 'foot');
-        if (ft) ft.opacity = 0;   /* 参考图无页脚 */
-        ['sub', 'rule', 'footline'].forEach(function (r) { var l = find(L, r); if (l) l.opacity = 0; });
-      }
+      bg: '#efe9dc', dark: false,
+      title: { font: 'heavy', size: 96, weight: 900, lh: 1.02, ls: -.02, color: '#ffc21a', fit: true }
     },
 
-    /* 27 —— 简报版式（cover-studio swiss） */
+    /* 27 —— 极简圆阵（cover-studio swiss，像素级对齐 skills 真源） */
     {
-      id: 'swiss2', name: '简报版式', sub: 'cover-studio · 品牌名 + 九宫圆阵',
-      t: { ink: '#101114', orange: '#e8612a', navy: '#1f2c4e' },
-      bg: '#ffffff', paperCfg: { on: false, opacity: 0, noise: 0, scale: 360 }, fx: [], dark: false,
-      title: { font: 'heavy', size: 96, weight: 900, lh: 1.02, ls: -.03, color: '#101114', fit: true, maxH: 170 },
-      decor: function (x) {
-        var t = x.t, L = x.L, c = x.c, Wd = x.W, Ht = x.H;
-        var k = function (v) { return Math.round(v * Wd / 1920); };
-        var main = c.icon || 'DeepSeek/DeepSeek#symbol-color';
-        var ring = CV.ringColorFor(main);
-        var tone = (ring === '#000000') ? '#5a5a5a' : ring;
-        x.bgOverride = 'radial-gradient(88% 88% at 50% 50%,#ffffff 0%,#ffffff 44%,rgba(255,255,255,0) 100%),' +
-          'linear-gradient(45deg,' + CV.tint(tone, 0.60) + ' 0%,' + CV.tint(tone, 0.88) + ' 24%,#ffffff 50%,#ffffff 62%,' +
-          CV.tint(tone, 0.89) + ' 78%,' + CV.tint(tone, 0.66) + ' 100%)';
-        var iss = CV.todayIssue();
-        var lines = String(c.title || '').split('\n');
-        var ti = find(L, 'title');
-        if (ti) merge(ti, { x: k(112), y: k(330), w: k(1040), size: k(150), font: 'heavy', weight: 900, lh: 1.02, ls: -.03, color: t.ink, text: (lines[0] || '').trim(), fit: true, maxH: k(170) });
-        var pr = find(L, 'sub');
-        if (pr) merge(pr, { x: k(112), y: k(505), w: k(1040), size: k(150), font: 'heavy', weight: 900, lh: 1.02, ls: -.03, color: tone, text: (lines.slice(1).join(' ') || String(c.kicker || '')).trim(), fit: true, maxH: k(170), opacity: 1 });
-        x.add(CV.S('hili', 'bar', { x: k(114), y: k(680), w: k(420), h: k(26), color: tone, opacity: .22, radius: k(3) }));
-        var mast = find(L, 'kicker');
-        if (mast) merge(mast, { x: k(460), y: k(20), w: k(760), size: k(64), font: 'heavy', weight: 900, ls: .01, color: t.navy, text: 'AI日报 | 第 ' + iss.issue + ' 期', opacity: 1, stroke: k(6), strokeColor: '#ffffff' });
-        x.add(CV.S('dbox', 'round', { x: k(64), y: k(30), w: k(260), h: k(140), color: 'rgba(251,244,232,.86)', radius: k(4), bw: k(4), bc: t.orange, rot: -3.5, shadow: k(7) + 'px ' + k(8) + 'px 0 rgba(232,97,42,.16)' }));
-        var se2 = find(L, 'series');
-        if (se2) merge(se2, { x: k(64), y: k(56), w: k(260), size: k(48), font: 'heavy', weight: 900, align: 'center', color: t.orange, text: iss.date, rot: -3.5, opacity: 1 });
-        var d = k(190), gap = Math.round(d * 0.06);
-        var gx = Wd - k(48) - (3 * d + 2 * gap);
-        var gy = Math.round(Ht / 2 - (3 * d + 2 * gap) / 2);
-        var pool = [main].concat((CV.JUYA_POOL || []).filter(function (p) { return p !== main; }).slice(0, 8));
-        for (var i2 = 0; i2 < 9; i2++) {
-          var cx2 = gx + (i2 % 3) * (d + gap), cy2 = gy + Math.floor(i2 / 3) * (d + gap);
-          x.add(CV.S('ring' + i2, 'circle', { x: cx2, y: cy2, w: d, h: d, color: '#ffffff', radius: 999, bw: Math.max(2, Math.round(d * 0.028)), bc: CV.ringColorFor(pool[i2] || main) }));
-          x.add(CV.I('ricon' + i2, pool[i2] || main, { x: cx2 + Math.round(d * 0.23), y: cy2 + Math.round(d * 0.23), w: Math.round(d * 0.54), h: Math.round(d * 0.54) }));
-        }
-        ['icon', 'date', 'rule', 'foot', 'footline'].forEach(function (r) { var l = find(L, r); if (l) l.opacity = 0; });
-      }
+      id: 'swiss2', name: '极简圆阵', sub: 'skills · swiss · 品牌名 + 九宫圆阵',
+      engine: 'skill', sk: 'swiss',
+      t: { ink: '#101114', orange: '#e8612a', navy: '#1f2c4e', blue: '#2f6bff' },
+      bg: 'linear-gradient(45deg,rgba(47,107,255,.4) 0%,rgba(47,107,255,.12) 24%,#ffffff 50%,#ffffff 62%,rgba(47,107,255,.11) 78%,rgba(47,107,255,.34) 100%)', dark: false,
+      title: { font: 'heavy', size: 132, weight: 900, lh: 1.02, ls: -.03, color: '#101114', fit: true }
     }
 
   ];
@@ -1997,7 +1944,7 @@
     return { date: y + '.' + mm + '.' + dd, issue: issue };
   };
 
-  CV.PRESET_VERSION = 'p23';
+  CV.PRESET_VERSION = 'p24';
 
   CV.styleById = function (id) {
     for (var i = 0; i < CV.STYLES.length; i++) if (CV.STYLES[i].id === id) return CV.STYLES[i];
@@ -2012,6 +1959,7 @@
   CV.compose = function (styleId, layoutId, content, ratio) {
     var p = CV.styleById(styleId);
     var RT = CV.ratioOf ? CV.ratioOf(ratio) : { id: "land", w: W, h: H };
+    if (p.engine === 'skill' && CV.composeSkill) return CV.composeSkill(p, content, RT.id);
     var LO = CV.layoutById(layoutId);
     var portrait = RT.h > RT.w;
     if (!!LO.tall !== portrait) {
@@ -2421,6 +2369,7 @@
 
   CV.render = function (doc, host, opts) {
     opts = opts || {};
+    if (doc && doc.engine === 'skill' && CV.renderSkill) return CV.renderSkill(doc, host, opts);
     CV.__doc = doc;
     host.innerHTML = '';
     var root = document.createElement('div');
@@ -2612,6 +2561,991 @@
     } catch (e) { return null; }
   };
 })();
+
+
+/* ==== skill.spec.js ==== */
+/* 生成文件，勿手改：node tools/sync-skill.mjs 从 cover-studio skills 重新生成 */
+window.CV = window.CV || {};
+CV.SK = {
+ "ICON_COLORS": {
+  "OpenAI/OpenAI/symbol-color": "#000000",
+  "OpenAI/OpenAI/symbol-black": "#000000",
+  "OpenAI/ChatGPT/appicon": "#000000",
+  "Anthropic/Claude/symbol-color": "#c15f3c",
+  "Anthropic/Anthropic/symbol-color": "#c15f3c",
+  "Google/Gemini/symbol-color": "#2f6bff",
+  "Google/Google DeepMind/symbol-color": "#2f6bff",
+  "DeepSeek/DeepSeek/symbol-color": "#4d6bfe",
+  "月之暗面/Kimi/symbol-color": "#000000",
+  "月之暗面/Kimi/appicon": "#000000",
+  "阿里通义/Qwen/symbol-color": "#245bff",
+  "阿里通义/Qwen/appicon": "#6b4dff",
+  "MiniMax/MiniMax/symbol-color": "#ff4d6a",
+  "智谱 AI/智谱 AI/symbol-color": "#2f62ff",
+  "智谱 AI/ChatGLM/symbol-color": "#2f62ff",
+  "xAI/Grok/symbol-color": "#000000",
+  "Meta/Meta AI/symbol-color": "#0081fb",
+  "Mistral AI/Mistral AI/symbol-color": "#ff7000",
+  "Perplexity/Perplexity/symbol-color": "#20b8cd",
+  "字节跳动/Seedance/symbol-color": "#1e6fff",
+  "阿里通义/Qoder/appicon": "#10b981",
+  "阿里通义/Qoder/symbol-color": "#10b981"
+ },
+ "ICON_PATTERNS": {
+  "1": [
+   [
+    0,
+    0
+   ]
+  ],
+  "2": [
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    0
+   ]
+  ],
+  "3": [
+   [
+    -0.537,
+    -0.31
+   ],
+   [
+    0.537,
+    -0.31
+   ],
+   [
+    0,
+    0.62
+   ]
+  ],
+  "4": [
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    1
+   ]
+  ],
+  "5": [
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    0.5,
+    1
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    2
+   ]
+  ],
+  "6": [
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    2
+   ]
+  ],
+  "7": [
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    0
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    2,
+    2
+   ]
+  ],
+  "8": [
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    0
+   ],
+   [
+    0.5,
+    1
+   ],
+   [
+    1.5,
+    1
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    2,
+    2
+   ]
+  ],
+  "9": [
+   [
+    0,
+    0
+   ],
+   [
+    1,
+    0
+   ],
+   [
+    2,
+    0
+   ],
+   [
+    0,
+    1
+   ],
+   [
+    1,
+    1
+   ],
+   [
+    2,
+    1
+   ],
+   [
+    0,
+    2
+   ],
+   [
+    1,
+    2
+   ],
+   [
+    2,
+    2
+   ]
+  ]
+ },
+ "ICON_SIZES": {
+  "1": 250,
+  "2": 260,
+  "3": 270,
+  "4": 270,
+  "5": 220,
+  "6": 205,
+  "7": 185,
+  "8": 175,
+  "9": 190
+ },
+ "RATIO_SIZES": {
+  "11": [
+   1080,
+   1080
+  ],
+  "34": [
+   1080,
+   1440
+  ],
+  "43": [
+   1440,
+   1080
+  ],
+  "67": [
+   1080,
+   1260
+  ],
+  "169": [
+   1920,
+   1080
+  ],
+  "916": [
+   1080,
+   1920
+  ],
+  "1610": [
+   1920,
+   1200
+  ]
+ }
+};
+
+
+/* ==== skill.js ==== */
+/* ==========================================================================
+   skills 引擎：把 cover-studio（skills 真源）的 press / swiss 两套版式接进
+   站点编辑器。渲染完全交给 skill.render.js（真源代码），本文件只做：
+   数据映射 / 缩放到画布 / 命中与选择 / 拖拽 / 改字。
+   ========================================================================== */
+(function () {
+  var CV = (window.CV = window.CV || {});
+
+  /* 真源渲染器要一个 #stage，这里给它常驻的一个，渲染时塞进画布 */
+  var STAGE = document.createElement('div');
+  STAGE.className = 'cv-skill';
+  CV.__skStage = STAGE;
+  window.__SKSTAGE = STAGE;
+
+  var DEFAULT_BG = { press: '17-skeuomorphism', swiss: '16-flat' };
+
+  /* 真源用 SVG getBBox 量字宽来定字号，字体没就绪量出来就是错的 → 先等字体 */
+  var FONT_SPECS = ['900 100px "MiSans Heavy"', '700 100px "MiSans Bold"', '500 100px "MiSans Medium"', '100px "Inkfree"'];
+  var fontsDone = false, fontsWait = null;
+  function ensureFonts(cb) {
+    if (fontsDone) { if (cb) cb(); return; }
+    if (!fontsWait) {
+      var loads = (document.fonts && document.fonts.load)
+        ? FONT_SPECS.map(function (f) { return document.fonts.load(f).catch(function () { }); })
+        : [Promise.resolve()];
+      fontsWait = Promise.all(loads)
+        .then(function () { return document.fonts ? document.fonts.ready : null; })
+        .then(function () { fontsDone = true; })
+        .catch(function () { fontsDone = true; });
+    }
+    if (cb) fontsWait.then(function () { cb(); });
+  }
+  CV.skEnsureFonts = ensureFonts;
+  ensureFonts();
+  var KEY_OF = [
+    ['datebox', 'date'], ['masthead', 'masthead'], ['hero-icon', 'hero'],
+    ['press-title', 'title'], ['icon-pattern', 'icons'],
+    ['swiss-brand', 'brand'], ['swiss-product', 'product'],
+    ['swiss-rule', 'rule'], ['swiss-kicker', 'kicker']
+  ];
+  var FIELD_OF = {
+    date: 'date', masthead: 'header', title: 'title', brand: 'brand',
+    product: 'product', kicker: 'kicker'
+  };
+
+  /* ---------- 图标路径：站点 '公司/名称#变体' ⇄ skills '公司/名称/变体' ---------- */
+  CV.toSkillIcon = function (s) {
+    if (!s) return '';
+    var i = String(s).indexOf('#');
+    return i > -1 ? s.slice(0, i) + '/' + s.slice(i + 1) : String(s);
+  };
+  CV.fromSkillIcon = function (p) {
+    if (!p) return '';
+    var i = String(p).lastIndexOf('/');
+    return i > -1 ? p.slice(0, i) + '#' + p.slice(i + 1) : p;
+  };
+
+  /* ---------- 画幅 ---------- */
+  CV.skRatioNative = function (ratio) {
+    var R = (CV.SK && CV.SK.RATIO_SIZES) || {};
+    return R[ratio] || R['169'] || [1920, 1080];
+  };
+  CV.skillRatioOf = function (id) {
+    var R = (CV.SK && CV.SK.RATIO_SIZES) || {};
+    if (R[id]) return id;
+    return ({ square: '11', land: '169', tall: '916', wide: '169' })[id] || '169';
+  };
+
+  /* ---------- 数据 ---------- */
+  CV.skillDefaults = function (layout) {
+    layout = layout || 'press';
+    return {
+      layout: layout, ratio: '169',
+      title: 'GLM5.3\n灰度推送',
+      brand: '智谱 AI', product: 'GLM5.3',
+      kicker: 'AI 日报 · 新鲜事第一时间',
+      date: '2026-11-20', issue: 561, header: '',
+      icon: '智谱 AI/智谱 AI/symbol-color',
+      icons: [
+        'OpenAI/OpenAI/symbol-color', 'Anthropic/Claude/symbol-color', 'Google/Gemini/symbol-color',
+        'DeepSeek/DeepSeek/symbol-color', '月之暗面/Kimi/symbol-color', '智谱 AI/智谱 AI/symbol-color',
+        'MiniMax/MiniMax/symbol-color', '阿里通义/Qwen/appicon', 'xAI/Grok/symbol-color'
+      ],
+      iconCount: 9,
+      bg: DEFAULT_BG[layout] || '17-skeuomorphism',
+      tone: '', gradientTone: '', off: {}
+    };
+  };
+
+  CV.composeSkill = function (style, content, ratio) {
+    style = style || {};
+    content = content || (CV.defaultContent ? CV.defaultContent() : {});
+    var layout = style.sk || style.layout || 'press';
+    var sk = CV.skillDefaults(layout);
+    sk.ratio = CV.skillRatioOf(ratio);
+    if (content.title) sk.title = content.title;
+    if (content.kicker) sk.kicker = content.kicker;
+
+    if (content.date) sk.date = String(content.date).replace(/[.\/]/g, '-');
+    if (content.icon) sk.icon = CV.toSkillIcon(content.icon);
+    if (content.series) {
+      var b = String(content.series).split('·').pop().trim();
+      if (b) sk.brand = b;
+    }
+    var lines = String(sk.title).split('\n');
+    if (!content.product) sk.product = lines[lines.length - 1].trim();
+    var m = String(content.kicker || '').match(/第\s*(\d+)\s*期/);
+    if (m) sk.issue = parseInt(m[1], 10);
+    else if (content.badge && /^\d+$/.test(String(content.badge))) sk.issue = parseInt(content.badge, 10);
+    var RT = CV.ratioOf ? CV.ratioOf(ratio) : { id: '169', w: 1920, h: 1080 };
+    return {
+      v: CV.VERSION, pv: CV.PRESET_VERSION, w: RT.w, h: RT.h, ratio: RT.id, engine: 'skill',
+      style: style.id || 'skill_press', layout: layout,
+      bg: layout === 'press' ? '#efe9dc' : '#ffffff',
+      tokens: {}, rgb: 20, content: content, layers: [], skill: sk
+    };
+  };
+
+  /* skills 契约数据 */
+  CV.skillData = function (doc) {
+    var sk = doc.skill || (doc.skill = CV.skillDefaults());
+    var icons = (sk.icons || []).slice(0, Math.max(1, Math.min(9, sk.iconCount || (sk.icons || []).length || 9)));
+    var lines = String(sk.title || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
+    return {
+      ratio: sk.ratio || doc.ratio,
+      layout: sk.layout || 'press',
+      bg: sk.bg || DEFAULT_BG[sk.layout || 'press'],
+      __bgData: sk.__bgData,
+      icon: sk.icon,
+      icons: icons,
+      iconCount: icons.length,
+      heroIcon: sk.heroIcon,
+      tone: sk.tone || '',
+      gradientTone: sk.gradientTone || '',
+      date: sk.date,
+      issue: sk.issue,
+      header: sk.header || ('AI日报 | 第 ' + (sk.issue || 1) + ' 期'),
+      title: lines.join('\n'),
+      titleLines: lines,
+      brand: sk.brand,
+      product: sk.product || lines[lines.length - 1] || '',
+      kicker: sk.kicker
+    };
+  };
+
+  /* ---------- 渲染 ---------- */
+  CV.renderSkill = function (doc, host, opts) {
+    opts = opts || {};
+    CV.__doc = doc;
+    host.innerHTML = '';
+    var sk = doc.skill || (doc.skill = CV.skillDefaults());
+    var R = CV.skRatioNative(sk.ratio || doc.ratio);
+    var k = Math.max(doc.w / R[0], doc.h / R[1]);
+    var ox = Math.round((doc.w - R[0] * k) / 2);
+    var oy = Math.round((doc.h - R[1] * k) / 2);
+
+    var root = document.createElement('div');
+    root.className = 'cv cv-skill-root' + (opts.edit ? ' cv-edit' : '');
+    root.style.cssText = 'position:relative;overflow:hidden;width:' + doc.w + 'px;height:' + doc.h + 'px;' +
+      'background:' + (sk.layout === 'press' ? '#efe9dc' : '#ffffff');
+
+    var st = STAGE;
+    st.style.transformOrigin = '0 0';
+    window.__SKSTAGE = st;
+    root.appendChild(st);
+
+    /* 真源会把 stage.className 整个重写，所以类名要在它跑完之后再挂 */
+    window.renderCover(CV.skillData(doc));
+    st.classList.add('cv-skill');
+    st.style.transform = (k === 1 && !ox && !oy) ? '' :
+      'translate(' + ox + 'px,' + oy + 'px) scale(' + k + ')';
+    tagKeys(st);
+    applyOffsets(st, sk.off || {});
+    host.appendChild(root);
+    /* 字体晚到的话，量出来的字号是错的：就绪后按同一份 doc 再排一次 */
+    if (!fontsDone) ensureFonts(function () {
+      var App = window.App;
+      if (App && App.doc === doc && App.apply) { App.apply(); return; }
+      if (host.isConnected && CV.__doc === doc) CV.renderSkill(doc, host, opts);
+    });
+    return { root: root, map: {}, stage: st };
+  };
+
+  function tagKeys(st) {
+    st.querySelectorAll('*').forEach(function (el) {
+      if (el.dataset && el.dataset.sk) return;
+      for (var i = 0; i < KEY_OF.length; i++) {
+        if (el.classList.contains(KEY_OF[i][0])) { el.dataset.sk = KEY_OF[i][1]; return; }
+      }
+    });
+  }
+
+  function applyOffsets(st, off) {
+    Object.keys(off || {}).forEach(function (key) {
+      var el = st.querySelector('[data-sk="' + key + '"]');
+      if (el) el.style.translate = off[key].x + 'px ' + off[key].y + 'px';
+    });
+  }
+  CV.applySkillOffsets = applyOffsets;
+
+  /* ---------- 命中 / 位置 ---------- */
+  CV.skillEl = function (key) { return STAGE.querySelector('[data-sk="' + key + '"]'); };
+
+  CV.skillPick = function (clientX, clientY) {
+    var el = document.elementFromPoint(clientX, clientY);
+    if (!el || !el.closest) return null;
+    var hit = el.closest('[data-sk]');
+    if (!hit || !STAGE.contains(hit)) return null;
+    return { key: hit.dataset.sk, el: hit };
+  };
+
+  /* 元素在文档坐标里的框（已扣掉编辑器缩放） */
+  CV.skillRect = function (el) {
+    if (!el) return null;
+    var root = document.querySelector('.cv-skill-root');
+    if (!root) return null;
+    var a = el.getBoundingClientRect(), b = root.getBoundingClientRect();
+    if (!a.width && !a.height) return null;
+    var sx = root.offsetWidth / (b.width || 1), sy = root.offsetHeight / (b.height || 1);
+    return { x: (a.left - b.left) * sx, y: (a.top - b.top) * sy, w: a.width * sx, h: a.height * sy };
+  };
+
+  /* ---------- 选择 ---------- */
+  CV.skolSel = { key: null };
+
+  CV.skSelect = function (key) {
+    CV.skolSel.key = key || null;
+    var App = window.App;
+    if (App) {
+      App.sel = key ? ('sk:' + key) : null;
+      if (App.drawSel) App.drawSel();
+      if (window.Panels) {
+        if (!App.suppress) Panels.syncInspector();
+        Panels.syncLayers();
+      }
+    }
+  };
+
+  /* ---------- 拖拽 ---------- */
+  var drag = null;
+  var lastTap = { key: null, at: 0 };
+
+  CV.bindSkill = function (root, App) {
+    var st = root.querySelector('.cv-skill');
+    if (!st || st._skBound) return;
+    st._skBound = true;
+
+    st.addEventListener('pointerdown', function (e) {
+      if (e.button !== 0 || App.editing) return;
+      var pick = CV.skillPick(e.clientX, e.clientY);
+      if (!pick) { CV.skSelect(null); return; }
+      /* 单击选，400ms 内连点同一块＝双击改字（比 dblclick 事件可靠，触摸也生效） */
+      var now = Date.now();
+      var dbl = lastTap.key === pick.key && now - lastTap.at < 400;
+      lastTap.key = dbl ? null : pick.key;
+      lastTap.at = now;
+      if (dbl) { e.preventDefault(); e.stopPropagation(); CV.skEdit(pick.key); return; }
+      e.preventDefault();
+      e.stopPropagation();
+      CV.skSelect(pick.key);
+      var rect = st.getBoundingClientRect();
+      var scale = rect.width / (st.offsetWidth || 1);
+      drag = {
+        key: pick.key, el: pick.el, sx: e.clientX, sy: e.clientY,
+        scale: scale > 0 ? scale : 1,
+        base: (App.doc.skill.off && App.doc.skill.off[pick.key]) || { x: 0, y: 0 },
+        now: null
+      };
+      try { pick.el.setPointerCapture(e.pointerId); } catch (err) { }
+    });
+
+    st.addEventListener('dblclick', function (e) {
+      var pick = CV.skillPick(e.clientX, e.clientY);
+      if (!pick) return;
+      e.preventDefault();
+      CV.skEdit(pick.key);
+    });   /* 兜底：键盘/触控板路径拿不到连点时会走这里 */
+  };
+
+  document.addEventListener('pointermove', function (e) {
+    if (!drag) return;
+    var dx = (e.clientX - drag.sx) / drag.scale;
+    var dy = (e.clientY - drag.sy) / drag.scale;
+    drag.now = { x: Math.round(drag.base.x + dx), y: Math.round(drag.base.y + dy) };
+    drag.el.style.translate = drag.now.x + 'px ' + drag.now.y + 'px';
+    var App = window.App;
+    if (App && App.drawSel) App.drawSel();
+  });
+
+  document.addEventListener('pointerup', function () {
+    if (!drag) return;
+    var d = drag;
+    drag = null;
+    var App = window.App;
+    if (!d.now || !App || !App.doc || !App.doc.skill) return;
+    App.doc.skill.off = App.doc.skill.off || {};
+    App.doc.skill.off[d.key] = d.now;
+    if (App.commit) App.commit();
+  });
+
+  /* ---------- 改字 ---------- */
+  var editor = null;
+
+  function closeEditor() {
+    if (!editor) return;
+    var e = editor;
+    editor = null;
+    e.remove();
+    var App = window.App;
+    if (App) App.editing = false;
+  }
+
+  CV.skEdit = function (key) {
+    var field = FIELD_OF[key];
+    var App = window.App;
+    if (!field || !App) { App && App.toast && App.toast('这一块由版式自动排版，改不了字', ''); return; }
+    if (editor && editor.dataset.skEdit === field && document.activeElement === editor) return;
+    var el = CV.skillEl(key);
+    var box = CV.skillRect(el);
+    if (!box) return;
+    closeEditor();
+    var root = document.querySelector('.cv-skill-root');
+    var rr = root.getBoundingClientRect();
+    var sx = rr.width / root.offsetWidth;
+    var ta = document.createElement('textarea');
+    ta.dataset.skEdit = field;
+    ta.value = String(App.doc.skill[field] == null ? '' : App.doc.skill[field]);
+    ta.style.cssText = 'position:fixed;z-index:9999;left:' + (rr.left + box.x * sx) + 'px;top:' + (rr.top + box.y * sx) +
+      'px;width:' + Math.max(120, box.w * sx) + 'px;min-height:' + Math.max(28, Math.min(240, box.h * sx)) +
+      'px;font:600 14px/1.5 system-ui,sans-serif;padding:6px 8px;border:2px solid #2f6bff;border-radius:6px;' +
+      'background:#fff;color:#101114;box-shadow:0 8px 30px rgba(0,0,0,.18);resize:both;';
+    document.body.appendChild(ta);
+    ta.focus();
+    ta.select();
+    App.editing = true;
+    editor = ta;
+    var commit = function (ok) {
+      var v = ta.value;
+      closeEditor();
+      if (!ok) return;
+      App.doc.skill[field] = v;
+      if (field === 'header' && !v.trim()) delete App.doc.skill.header;
+      if (App.pushHist) App.pushHist();
+      App.apply();
+      if (App.commit) App.commit();
+    };
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); commit(false); }
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey || field !== 'title')) { e.preventDefault(); commit(true); }
+      e.stopPropagation();
+    });
+    ta.addEventListener('blur', function () { commit(true); });
+  };
+
+  /* ---------- 外部（键盘 / 面板）用的入口 ---------- */
+  CV.isSkillDoc = function (doc) { return !!doc && doc.engine === 'skill'; };
+  CV.__skFieldOf = FIELD_OF;
+  CV.SK_LABEL = {
+    date: '日期票据', masthead: '报头', hero: '主图标', title: '主标题', icons: '图标圆阵',
+    brand: '品牌名', product: '产品名', rule: '色条', kicker: '副标行'
+  };
+
+  CV.skNudge = function (key, dx, dy) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var off = (App.doc.skill.off = App.doc.skill.off || {});
+    var o = off[key] || { x: 0, y: 0 };
+    off[key] = { x: o.x + dx, y: o.y + dy };
+    var el = CV.skillEl(key);
+    if (el) el.style.translate = off[key].x + 'px ' + off[key].y + 'px';
+    if (App.drawSel) App.drawSel();
+  };
+
+  CV.skResetOffset = function (key) {
+    var App = window.App;
+    if (!App || !App.doc.skill || !App.doc.skill.off) return;
+    delete App.doc.skill.off[key];
+    var el = CV.skillEl(key);
+    if (el) el.style.translate = '';
+    if (App.drawSel) App.drawSel();
+  };
+
+  /* 面板改字段：写进 skill 数据后整页重排（真源每次都是全量渲染） */
+  CV.skSet = function (field, value, commit) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    if (field === 'iconCount') App.doc.skill.iconCount = Math.max(1, Math.min(9, Number(value) || 1));
+    else App.doc.skill[field] = value;
+    if (App.apply) App.apply();
+    if (commit) App.commit();
+  };
+})();
+
+
+/* ==== skill.render.js ==== */
+/* 生成文件，勿手改：node tools/sync-skill.mjs 从 cover-studio skills 重新生成 */
+const stage = window.__SKSTAGE || document.getElementById('stage');
+const PUB = [
+  'OpenAI/OpenAI/symbol-color','Anthropic/Claude/symbol-color','Google/Gemini/symbol-color',
+  'DeepSeek/DeepSeek/symbol-color','月之暗面/Kimi/symbol-color','阿里通义/Qwen/symbol-color',
+  'MiniMax/MiniMax/symbol-color','智谱 AI/智谱 AI/symbol-color','xAI/Grok/symbol-color',
+  'Meta/Meta AI/symbol-color','Mistral AI/Mistral AI/symbol-color','Perplexity/Perplexity/symbol-color',
+  '字节跳动/Seedance/symbol-color','Google/Google DeepMind/symbol-color','OpenAI/ChatGPT/appicon'
+];
+const RINGS = ['#1f6bff','#1f6bff','#1f6bff','#1f6bff','#1f6bff','#1f6bff','#1f6bff','#1f6bff','#1f6bff'];
+const ICON_COLORS = {
+  'OpenAI/OpenAI/symbol-color': '#000000',
+  'OpenAI/OpenAI/symbol-black': '#000000',
+  'OpenAI/ChatGPT/appicon': '#000000',
+  'Anthropic/Claude/symbol-color': '#c15f3c',
+  'Anthropic/Anthropic/symbol-color': '#c15f3c',
+  'Google/Gemini/symbol-color': '#2f6bff',
+  'Google/Google DeepMind/symbol-color': '#2f6bff',
+  'DeepSeek/DeepSeek/symbol-color': '#4d6bfe',
+  '月之暗面/Kimi/symbol-color': '#000000',
+  '月之暗面/Kimi/appicon': '#000000',
+  '阿里通义/Qwen/symbol-color': '#245bff',
+  '阿里通义/Qwen/appicon': '#6b4dff',
+  'MiniMax/MiniMax/symbol-color': '#ff4d6a',
+  '智谱 AI/智谱 AI/symbol-color': '#2f62ff',
+  '智谱 AI/ChatGLM/symbol-color': '#2f62ff',
+  'xAI/Grok/symbol-color': '#000000',
+  'Meta/Meta AI/symbol-color': '#0081fb',
+  'Mistral AI/Mistral AI/symbol-color': '#ff7000',
+  'Perplexity/Perplexity/symbol-color': '#20b8cd',
+  '字节跳动/Seedance/symbol-color': '#1e6fff',
+  '阿里通义/Qoder/appicon': '#10b981',
+  '阿里通义/Qoder/symbol-color': '#10b981'
+};
+function ringColorFor(icon){ return ICON_COLORS[icon] || '#1f6bff'; }
+function gradientColorFor(icon){
+  const c = ringColorFor(icon);
+  return (c === '#000000' || c === '#111111') ? '#5a5a5a' : c;
+}
+function hexToRgba(hex, alpha){
+  const h = String(hex || '#2f6bff').replace('#','');
+  const n = h.length === 3 ? h.split('').map(c => c + c).join('') : h;
+  const r = parseInt(n.slice(0,2),16), g = parseInt(n.slice(2,4),16), b = parseInt(n.slice(4,6),16);
+  return `rgba(${r},${g},${b},${alpha})`;
+}
+const FONT = '"MiSans Heavy","Microsoft YaHei",sans-serif';
+
+function iconUrl(p){ return /^data:/i.test(String(p)) ? String(p) : encodeURI('/assets/icons/' + String(p).replace('#','/') + '.png'); }
+function measure(text, size){
+  const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  svg.setAttribute('width','3200'); svg.setAttribute('height', String(Math.ceil(size * 2)));
+  svg.style.cssText = 'position:absolute;left:-9999px;top:0;visibility:hidden;';
+  const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+  t.setAttribute('x','0'); t.setAttribute('y', String(Math.round(size)));
+  t.setAttribute('font-family','MiSans Heavy'); t.setAttribute('font-weight','900');
+  t.setAttribute('font-size', String(size)); t.setAttribute('letter-spacing','0');
+  t.textContent = String(text || '');
+  svg.appendChild(t); document.body.appendChild(svg);
+  const w = t.getBBox().width;
+  svg.remove();
+  return w;
+}
+function fitSize(text, maxW, base){
+  const w = measure(text, base);
+  return Math.max(48, Math.min(base, base * maxW / Math.max(1,w)));
+}
+function esc(s){ return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;'); }
+
+const ICON_PATTERNS = {
+  1: [[0, 0]],
+  2: [[0, 0], [1, 0]],
+  3: [[-0.537, -0.31], [0.537, -0.31], [0, 0.62]],
+  4: [[0, 0], [1, 0], [0, 1], [1, 1]],
+  5: [[0, 0], [1, 0], [0.5, 1], [0, 2], [1, 2]],
+  6: [[0, 0], [1, 0], [0, 1], [1, 1], [0, 2], [1, 2]],
+  7: [[0, 0], [1, 0], [2, 0], [1, 1], [0, 2], [1, 2], [2, 2]],
+  8: [[0, 0], [1, 0], [2, 0], [0.5, 1], [1.5, 1], [0, 2], [1, 2], [2, 2]],
+  9: [[0, 0], [1, 0], [2, 0], [0, 1], [1, 1], [2, 1], [0, 2], [1, 2], [2, 2]]
+};
+const ICON_SIZES = { 1: 250, 2: 260, 3: 270, 4: 270, 5: 220, 6: 205, 7: 185, 8: 175, 9: 190 };
+
+function buildIconPattern(items, ratio){
+  const n = items.length;
+  const pattern = ICON_PATTERNS[n] || ICON_PATTERNS[9];
+  const d = Math.round((ICON_SIZES[n] || 180) * (ratio === '11' ? 0.72 : ratio === '67' ? 0.85 : 1));
+  const gap = Math.round(d * 0.06);
+  const cols = pattern.map(p => p[0]), rows = pattern.map(p => p[1]);
+  const minX = Math.min(...cols), maxX = Math.max(...cols);
+  const minY = Math.min(...rows), maxY = Math.max(...rows);
+  const width = (maxX - minX + 1) * d + (maxX - minX) * gap;
+  const height = (maxY - minY + 1) * d + (maxY - minY) * gap;
+  const g = document.createElement('div');
+  g.className = 'icon-pattern';
+  g.style.width = width + 'px';
+  g.style.height = height + 'px';
+  if (ratio === '916') {
+    g.style.right = '54px';
+    g.style.top = Math.round(1300 - height / 2) + 'px';
+  } else if (ratio === '43') {
+    g.style.right = '38px';
+    g.style.top = Math.round(540 - height / 2) + 'px';
+  } else if (ratio === '11') {
+    g.style.right = '36px';
+    g.style.top = Math.round(560 - height / 2) + 'px';
+  } else if (ratio === '34') {
+    g.style.right = '54px';
+    g.style.top = Math.round(1080 - height / 2) + 'px';
+  } else if (ratio === '1610') {
+    g.style.right = '48px';
+    g.style.top = Math.round(600 - height / 2) + 'px';
+  } else if (ratio === '67') {
+    g.style.right = '50px';
+    g.style.top = Math.round(970 - height / 2) + 'px';
+  } else {
+    g.style.right = '48px';
+    g.style.top = Math.round(540 - height / 2) + 'px';
+  }
+  items.forEach((ic, i) => {
+    const [cx, cy] = pattern[i] || [0, 0];
+    const b = document.createElement('div');
+    b.className = 'badge';
+    b.style.width = d + 'px';
+    b.style.height = d + 'px';
+    b.style.left = ((cx - minX) * (d + gap)) + 'px';
+    b.style.top = ((cy - minY) * (d + gap)) + 'px';
+    b.style.border = 'calc(' + d + 'px * 0.028) solid ' + ringColorFor(ic);
+    const img = document.createElement('img');
+    img.src = iconUrl(ic);
+    img.alt = '';
+    b.appendChild(img);
+    g.appendChild(b);
+  });
+  return g;
+}
+
+function parseDate(d){
+  const m = String(d).match(/^(\d{4})[.\-/]?(\d{1,2})[.\-/]?(\d{1,2})$/);
+  if(!m) return [String(d).slice(0,4), String(d).slice(4)];
+  return [m[1], m[2].padStart(2,'0') + '-' + m[3].padStart(2,'0')];
+}
+
+const RATIO_SIZES = { '169': [1920, 1080], '916': [1080, 1920], '43': [1440, 1080], '11': [1080, 1080], '34': [1080, 1440], '1610': [1920, 1200], '67': [1080, 1260] };
+
+function renderCover(data){
+  const ratio = data.ratio || '169';
+  const [cw, ch] = RATIO_SIZES[ratio] || RATIO_SIZES['169'];
+  stage.className = 'layout-' + data.layout + ' ratio-' + ratio;
+  stage.style.width = cw + 'px';
+  stage.style.height = ch + 'px';
+  stage.innerHTML = '';
+
+  const bg = document.createElement('div');
+  bg.className = 'bg';
+  bg.style.backgroundImage = data.__bgData
+    ? `url("${data.__bgData}")`
+    : `url("${encodeURI('/assets/backgrounds/' + data.bg + '.png')}")`;
+  stage.appendChild(bg);
+
+  const primaryIcon = data.icon;
+  if(data.layout === 'swiss'){
+    const tone = data.gradientTone || gradientColorFor(primaryIcon) || data.tone || '#2f6bff';
+    const grad = document.createElement('div');
+    grad.className = 'swiss-grad';
+    grad.style.background = `radial-gradient(88% 88% at 50% 50%, #ffffff 0%, #ffffff 44%, rgba(255,255,255,0) 100%), linear-gradient(45deg, ${hexToRgba(tone,.40)} 0%, ${hexToRgba(tone,.12)} 24%, #ffffff 50%, #ffffff 62%, ${hexToRgba(tone,.11)} 78%, ${hexToRgba(tone,.34)} 100%)`;
+    stage.appendChild(grad);
+  } else {
+    const veil = document.createElement('div');
+    veil.className = 'veil';
+    stage.appendChild(veil);
+    const e = document.createElement('div'); e.className='edge'; stage.appendChild(e);
+  }
+
+  // header：press 用新的橙色日期票据样式，swiss 用手绘框样式
+  const head = document.createElement('div');
+  head.className = 'header';
+  const [y, md] = parseDate(data.date);
+  head.innerHTML = `
+    <div class="datebox">
+      <svg viewBox="0 0 250 146" aria-hidden="true">
+        <path d="M12 22 L231 9 L241 124 L26 137 Z" fill="none" stroke="#e8612a" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" opacity=".95"/>
+        <path d="M8 31 L236 18" fill="none" stroke="#f08a4c" stroke-width="4" stroke-linecap="round" opacity=".8"/>
+        <path d="M22 131 L228 120" fill="none" stroke="#f08a4c" stroke-width="3" stroke-linecap="round" opacity=".7"/>
+      </svg>
+      <div class="date-text">${esc(y)}<br>${esc(md)}</div>
+    </div>`;
+  stage.appendChild(head);
+
+  const mast = document.createElementNS('http://www.w3.org/2000/svg','svg');
+  mast.setAttribute('class','masthead');
+  mast.setAttribute('width','1500'); mast.setAttribute('height','210'); mast.setAttribute('viewBox','0 0 1500 210');
+  const headTxt = data.header || ('AI日报 | ' + data.issue);
+  const isVertical = ratio === '916';
+  const is43 = ratio === '43';
+  const is11 = ratio === '11';
+  const is34 = ratio === '34';
+  const is1610 = ratio === '1610';
+  const is67 = ratio === '67';
+  const mfs = isVertical
+    ? fitSize(headTxt, 700, 96)
+    : is43
+      ? fitSize(headTxt, 1050, 128)
+      : is11
+        ? fitSize(headTxt, 760, 108)
+        : is34
+          ? fitSize(headTxt, 740, 105)
+          : is67
+            ? fitSize(headTxt, 740, 105)
+            : (data.layout === 'press' ? fitSize(headTxt, 1310, 155) : fitSize(headTxt, 1090, 140));
+  const mt = document.createElementNS('http://www.w3.org/2000/svg','text');
+  mt.setAttribute('x','4'); mt.setAttribute('y', String(Math.round(mfs * 1.16))); mt.setAttribute('font-size', String(Math.round(mfs)));
+  mt.textContent = headTxt;
+  mast.appendChild(mt); stage.appendChild(mast);
+  window.__last = { masthead: Math.round(mfs), mastWidth: Math.round(measure(headTxt, mfs)), header: headTxt };
+
+  // icon pool：data.icons 的长度决定圆阵数量；未提供时默认 9 个，不足时从 PUB 补足。
+  const explicitCount = Array.isArray(data.icons) ? data.icons.length + 1 : 0;
+  const iconCount = Math.max(1, Math.min(9, Number(data.iconCount || explicitCount || 9)));
+  const pool = [];
+  const primary = data.icon;
+  pool.push(primary);
+  (data.icons || []).forEach(x => { if(!pool.includes(x)) pool.push(x); });
+  PUB.forEach(x => { if(!pool.includes(x) && pool.length < iconCount) pool.push(x); });
+  const iconItems = pool.slice(0, iconCount);
+
+  if(data.layout === 'press'){
+    const hero = document.createElement('img');
+    hero.className = 'hero-icon'; hero.src = iconUrl(data.heroIcon || primary); hero.alt='';
+    stage.appendChild(hero);
+
+    let lines = (data.titleLines || [data.title || '']).slice();
+    const maxW = isVertical ? 930 : is43 ? 720 : is11 ? 960 : (is34 || is67) ? 900 : 1160;
+    const base = isVertical ? 210 : is43 ? 220 : is11 ? 190 : (is34 || is67) ? 200 : 270;
+    const gapK = 1.02;
+    const maxBlock = isVertical ? 900 : is43 ? 600 : is11 ? 380 : is34 ? 500 : is67 ? 460 : 580;
+    const calcTitleSize = (arr) => {
+      let s = base;
+      arr.forEach(l => { s = Math.min(s, fitSize(l, maxW, base)); });
+      return Math.min(s, maxBlock / (arr.length * gapK));
+    };
+    let size = calcTitleSize(lines);
+    /* 两行被压得太小时，允许把最长的一行拆成两行，变成 3 行大字。 */
+    if (lines.length === 2 && size < 130) {
+      const widths = lines.map((l, i) => ({ i, w: measure(l, base) })).sort((a, b) => b.w - a.w);
+      const idx = widths[0].i;
+      const parts = String(lines[idx]).split(/\s+/).filter(Boolean);
+      if (parts.length > 1) {
+        lines = [...lines.slice(0, idx), parts[0], parts.slice(1).join(' '), ...lines.slice(idx + 1)].slice(0, 3);
+        size = calcTitleSize(lines);
+      }
+    }
+    const totalH = lines.length * size * gapK;
+    const top = (isVertical ? 1380 : is43 ? 560 : is11 ? 780 : is34 ? 1080 : is67 ? 970 : is1610 ? 620 : 570) - totalH / 2;
+    const titleW = isVertical ? 960 : is43 ? 780 : is11 ? 1000 : (is34 || is67) ? 940 : 1050;
+    const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+    svg.setAttribute('class','press-title');
+    svg.style.top = top + 'px';
+    svg.setAttribute('width', titleW); svg.setAttribute('height', Math.ceil(totalH + size));
+    svg.setAttribute('viewBox', `0 0 ${titleW} ${Math.ceil(totalH + size)}`);
+    lines.forEach((line, i) => {
+      const yBase = size * .94 + i * size * gapK + size * .18;
+      ['halo','shadow','front'].forEach(kind => {
+        const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+        t.setAttribute('x', kind === 'shadow' ? 10 : 2);
+        t.setAttribute('y', yBase + (kind === 'shadow' ? 12 : 0));
+        t.setAttribute('font-size', size);
+        t.setAttribute('class', kind);
+        t.setAttribute('stroke-width', kind === 'halo' ? Math.max(14, size * .15) : Math.max(10, size * .105));
+        t.textContent = line;
+        svg.appendChild(t);
+      });
+    });
+    stage.appendChild(svg);
+    window.__last.titleSize = Math.round(size); window.__last.titleLines = lines;
+  } else {
+    const brand = document.createElement('div');
+    brand.className = 'swiss-brand';
+    const bsize = fitSize(data.brand || '', isVertical ? 900 : is43 ? 620 : is11 ? 520 : (is34 || is67) ? 900 : 980, isVertical ? 110 : is43 ? 110 : is11 ? 104 : (is34 || is67) ? 105 : 132);
+    brand.style.fontSize = bsize + 'px';
+    brand.textContent = data.brand || '';
+    stage.appendChild(brand);
+
+    const prod = document.createElement('div');
+    prod.className = 'swiss-product';
+    const psize = fitSize(data.product || '', isVertical ? 920 : is43 ? 640 : is11 ? 540 : (is34 || is67) ? 920 : 1040, isVertical ? 140 : is43 ? 140 : is11 ? 128 : (is34 || is67) ? 130 : 168);
+    prod.style.fontSize = psize + 'px';
+    prod.style.color = data.tone || '#2f6bff';
+    prod.textContent = data.product || '';
+    stage.appendChild(prod);
+
+    const rule = document.createElement('div');
+    rule.className = 'swiss-rule';
+    rule.style.width = Math.min(720, measure(data.product || '', psize) * .82) + 'px';
+    rule.style.background = data.tone || '#2f6bff';
+    stage.appendChild(rule);
+
+    const kick = document.createElement('div');
+    kick.className = 'swiss-kicker';
+    kick.textContent = data.kicker || 'AI 日报 · 新鲜事第一时间';
+    stage.appendChild(kick);
+    window.__last.brandSize = Math.round(bsize); window.__last.productSize = Math.round(psize);
+
+    const grid = buildIconPattern(iconItems, ratio);
+    stage.appendChild(grid);
+  }
+
+  return { w: 1920, h: 1080 };
+}
+window.renderCover = renderCover;
+Promise.all([
+  document.fonts.load('900 100px "MiSans Heavy"'),
+  document.fonts.load('700 100px "MiSans Bold"'),
+  document.fonts.load('500 100px "MiSans Medium"'),
+  document.fonts.load('100px "Inkfree"')
+]).then(function(){ return document.fonts.ready; }).then(function(){ window.__ready = true; })
+  .catch(function(){ window.__ready = true; });
 
 
 /* ==== panels.js ==== */
@@ -3144,6 +4078,12 @@
   }
 
   function placeIcon(ref, mode) {
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
+      CV.skSet('icon', CV.toSkillIcon(ref), true);
+      App.apply(); App.commit();
+      App.toast('主图标：' + CV.iconLabel(ref), 'ok');
+      return;
+    }
     if (mode === 'layer') {
       App.addLayer(CV.I('icon', ref, { x: 720, y: 220, w: 260, h: 260 }), true);
       App.toast('已插入图层：' + CV.iconLabel(ref), 'ok');
@@ -3941,12 +4881,71 @@
   }
 
   /* ---------- 检查器 ---------- */
+  /* ---------- skills 版式（press / swiss）：字段直接对真源 ---------- */
+  function skillPane() {
+    var sk = App.doc.skill || {};
+    var out = el('div');
+    var put = function (k, v) { CV.skSet(k, v); };
+    var putHard = function (k, v) { CV.skSet(k, v); App.commit(); };
+
+    var ta = document.createElement('textarea');
+    ta.className = 'input'; ta.rows = 2; ta.value = String(skBug(sk.title));
+    ta.addEventListener('input', function () { put('title', ta.value); });
+    ta.addEventListener('change', function () { App.commit(); });
+
+    var BG = ['17-skeuomorphism', '16-flat', '26-editorial', '25-nordic', '09-memphis', '14-neumorphism', '28-mono', '29-grid', '06-artnouveau', '18-material'];
+    var bs = document.createElement('select');
+    bs.className = 'input';
+    BG.forEach(function (b) {
+      var o = document.createElement('option');
+      o.value = b; o.textContent = b;
+      if (b === sk.bg) o.selected = true;
+      bs.appendChild(o);
+    });
+    bs.addEventListener('change', function () { putHard('bg', bs.value); });
+
+    var icb = el('button', 'btn sm', '主图标：' + (sk.icon ? String(sk.icon).split('/').slice(-2, -1)[0] || sk.icon : '未选'));
+    icb.type = 'button';
+    icb.addEventListener('click', function () { App.toast('在左侧图标库里单击任意图标 = 换主图标', ''); });
+
+    var reset = el('button', 'btn sm', '把这张图所有手动位移复位');
+    reset.type = 'button';
+    reset.addEventListener('click', function () {
+      App.doc.skill.off = {};
+      App.apply(); App.commit();
+      App.toast('已复位', 'ok');
+    });
+
+    out.appendChild(group('skills · ' + (sk.layout === 'press' ? '报纸头版 press' : '极简圆阵 swiss'), [
+      rowField('主标题', ta, '一行一句 · press 主标题 / swiss 取第二行当产品名'),
+      rowField('品牌名', input(sk.brand, function (v) { put('brand', v); }), 'swiss 左侧大字'),
+      rowField('产品名', input(sk.product, function (v) { put('product', v); }), 'swiss 品牌色第二行'),
+      rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD'),
+      rowField('期号', num(sk.issue, function (v) { put('issue', v); }), '报头 AI日报 | 第 N 期'),
+      rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
+      rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
+
+      rowField('底纹', bs, '10 张信息底纹'),
+      rowField('图标数量', slider(sk.iconCount || 9, 1, 9, 1, function (v) { CV.skSet('iconCount', v); }, function (v) { return v + ' 个'; }), '圆阵用到的品牌数'),
+      rowField('主图标', icb, ''),
+      reset
+    ]));
+
+    var note = el('div', 'note');
+    note.innerHTML = '<b>这一套就是 skills 真源</b>：几何、字号、描边、圆阵全部由 cover-studio 的渲染器算，' +
+      '站点只提供编辑。拖拽会额外叠一个位移；双击文字可改词。';
+    out.appendChild(note);
+    return out;
+  }
+  function skBug(v) { return v == null ? '' : String(v); }
+
   function syncInspector() {
     setTimeout(function () { bindRangeFills(document); }, 0);
     var p = $('#paneProps');
     if (!p) return;
-    var l = App.selLayer();
     p.innerHTML = '';
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) { p.appendChild(skillPane()); return; }
+    var l = App.selLayer();
     if (!l) {
       p.appendChild(group('画布', [
         el('p', 'empty', '点画布上的元素开始编辑；双击文字直接改。')
@@ -4116,10 +5115,43 @@
   }
 
   /* ---------- 图层列表 ---------- */
+  /* skills 版式的「图层」= 版式里可点选的那几块，顺序按真源叠放 */
+  var SK_ROWS = {
+    press: ['masthead', 'date', 'hero', 'title'],
+    swiss: ['masthead', 'date', 'brand', 'product', 'rule', 'kicker', 'icons']
+  };
+  function skillLayerList(p) {
+    var sk = App.doc.skill || {};
+    var list = el('div', 'layerlist');
+    (SK_ROWS[sk.layout] || SK_ROWS.press).forEach(function (key) {
+      var sk2 = CV.SK_LABEL || {};
+      var r = el('div', 'lrow' + (App.sel === 'sk:' + key ? ' on' : ''));
+      r.appendChild(el('span', 'ty', '◼'));
+      r.appendChild(el('span', 'tx', sk2[key] || key));
+      var off = (sk.off || {})[key];
+      var dot = el('span', 'eye', off ? '⟲' : '·');
+      dot.style.cursor = off ? 'pointer' : 'default';
+      dot.title = off ? '已手动位移 ' + off.x + ',' + off.y + ' —— 点这里复位' : '未位移';
+      dot.style.opacity = off ? '1' : '.3';
+      dot.addEventListener('click', function (e) {
+        e.stopPropagation();
+        CV.skResetOffset(key); App.pushHist(); App.apply(); App.commit();
+      });
+      r.appendChild(dot);
+      r.addEventListener('click', function () { CV.skSelect(key); });
+      list.appendChild(r);
+    });
+    p.appendChild(list);
+    var note = el('div', 'note');
+    note.innerHTML = '版式位置由 skills 真源算，<b>拖拽只会叠一个位移</b>；点 ⟲ 复位。';
+    p.appendChild(note);
+  }
+
   function syncLayers() {
     var p = $('#paneLayers');
     if (!p) return;
     p.innerHTML = '';
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) { skillLayerList(p); return; }
     var bar = el('div', 'lyrbar');
     [['清空全部', 'all', '删除画布上所有图层（可撤销）'], ['清空图标', 'icon', '只删图标图层，保留文字与装饰'], ['清空文字', 'text', '只删文字层，保留图标、形状和背景底纹']].forEach(function (o) {
       var b = el('button', 'btn sm', o[0]);
@@ -4588,49 +5620,35 @@
     if (rsel2 && App.doc.ratio) rsel2.value = App.doc.ratio;
   }
 
-  /* 落位：先量出「1 个设计单位 = 多少屏幕像素」，再反算坐标与尺寸。
-     完全不假设缩放方式，舞台怎么套 transform / zoom / 内容缩放都准。 */
+  /* 落位：用画布自身的坐标换算（x 线性、y 分段线性），再按真实渲染矩形校正。
+     不假设缩放方式，舞台怎么套 transform / zoom 都准。 */
   function dropAtCursor(ref, clientX, clientY, tileScreen) {
     var layer = CV.I('icon', ref, { x: 0, y: 0, w: 100, h: 100 });
     App.addLayer(layer, true);
     var el = App.map[layer.id];
     if (!el) return;
-    function put(x, y, w) {
-      layer.x = x; layer.y = y; layer.w = w; layer.h = w;
-      CV.applyLayer(el, layer, App.doc);
-      return el.getBoundingClientRect();
-    }
-    var a = put(0, 0, 100);        // doc(0,0) 的屏幕位置
-    var b = put(200, 200, 100);    // 移动 200 设计单位后的屏幕位置
-    var perX = (b.left - a.left) / 200;   // 屏幕像素 / 设计单位
-    var perY = (b.top - a.top) / 200;
-    if (!isFinite(perX) || !isFinite(perY) || perX === 0 || perY === 0) {
-      App.apply(); App.commit();
-      App.toast('落位失败：无法测量画布缩放', 'err');
-      return;
-    }
+    var M = CV.metrics(App.doc), s = App.stageScale ? App.stageScale() : 1;
+    var perX = (M.k * s) || 1;                              // 屏幕像素 / 设计单位（x）
+    var slopeY = function (y) { return (M.y(y + 1) - M.y(y)) * s || perX; };
+    var r0 = el.getBoundingClientRect();                    // 图层在 doc(0,0) 时的屏幕原点
     var size = Math.max(16, Math.min(1200, Math.round(tileScreen / perX)));
-    var nx = (clientX - a.left) / perX - size / 2;
-    var ny = (clientY - a.top) / perY - size / 2;
-    layer.x = Math.round(nx);
-    layer.y = Math.round(ny);
     layer.w = size; layer.h = size;
+    layer.x = Math.round((clientX - r0.left) / perX - size / 2);
+    layer.y = Math.round(M.iy((clientY - r0.top) / (s || 1)) - size / 2);
     App.apply();
-    /* 布局定稿后再量一次并静默校正（不再触发 apply，避免又一次重排/滚动） */
-    try {
+    /* 定稿后按真实矩形校正两轮（不比公式，直接量） */
+    for (var pass = 0; pass < 2; pass++) {
       var el2 = App.map[layer.id];
-      if (el2) {
-        var r2 = el2.getBoundingClientRect();
-        var dx2 = clientX - (r2.left + r2.width / 2);
-        var dy2 = clientY - (r2.top + r2.height / 2);
-        if (Math.abs(dx2) > 0.6 || Math.abs(dy2) > 0.6) {
-          layer.x = Math.round((layer.x + dx2 / perX) * 10) / 10;
-          layer.y = Math.round((layer.y + dy2 / perY) * 10) / 10;
-          CV.applyLayer(el2, layer, App.doc);
-          if (App.drawSel) App.drawSel();
-        }
-      }
-    } catch (e) { }
+      if (!el2) break;
+      var r2 = el2.getBoundingClientRect();
+      var dx2 = clientX - (r2.left + r2.width / 2);
+      var dy2 = clientY - (r2.top + r2.height / 2);
+      if (Math.abs(dx2) <= 0.6 && Math.abs(dy2) <= 0.6) break;
+      layer.x = Math.round((layer.x + dx2 / perX) * 10) / 10;
+      layer.y = Math.round((layer.y + dy2 / slopeY(layer.y)) * 10) / 10;
+      CV.applyLayer(el2, layer, App.doc);
+      if (App.drawSel) App.drawSel();
+    }
     App.commit();
     App.toast('落点 (' + layer.x + ',' + layer.y + ') · 尺寸 ' + size + '（屏幕 ' + Math.round(size * perX) + 'px）', 'ok');
     try {
@@ -4822,6 +5840,23 @@
   App.hitFallback = hitFallback;
 
   /* 命中栈：从顶到底列出盖住该点的图层；细线（屏幕宽或高 <=6px）额外给 5px 容差 */
+  /* 旋转过的图层：外接矩形会把四个角都算成命中，得按 -rot 反算点 */
+  function inRotated(l, el, r, cx, cy, pad) {
+    var root = App.root || document.querySelector('#cover .cv');
+    if (!root) return false;
+    var M = CV.metrics(App.doc), s = stageScale() || 1;
+    var rr = root.getBoundingClientRect();
+    var px = ((cx - rr.left) / s) / (M.k || 1);          /* 屏幕 → 设计坐标 */
+    var py = M.iy((cy - rr.top) / s);
+    var w = l.w, h = l.h || (el.offsetHeight / (M.h(1) || 1));
+    var a = -(l.rot || 0) * Math.PI / 180;
+    var dx = px - (l.x + w / 2), dy = py - (l.y + h / 2);
+    var rx = dx * Math.cos(a) - dy * Math.sin(a);
+    var ry = dx * Math.sin(a) + dy * Math.cos(a);
+    var padDoc = pad / ((M.k * s) || 1);
+    return Math.abs(rx) <= w / 2 + padDoc && Math.abs(ry) <= h / 2 + padDoc;
+  }
+
   function layersAt(cx, cy) {
     var out = [];
     App.doc.layers.forEach(function (l) {
@@ -4832,6 +5867,10 @@
       if (!r.width && !r.height) return;
       var thin = (r.width <= 6 || r.height <= 6);
       var pad = thin ? 5 : 0;
+      if (l.rot) {
+        if (inRotated(l, el, r, cx, cy, pad)) out.push({ l: l, el: el, thin: thin });
+        return;
+      }
       if (cx >= r.left - pad && cx <= r.right + pad && cy >= r.top - pad && cy <= r.bottom + pad) {
         out.push({ l: l, el: el, thin: thin });
       }
@@ -4858,8 +5897,17 @@
     for (var i = 0; i < L.length; i++) if (L[i].id === id) return L[i];
     return null;
   };
+  /* 正在进行的拖拽/缩放/框选可以整体取消（Esc、失焦、pointerup 丢失都走这里） */
+  App.cancelDrag = function () {
+    var f = App.__dragCancel;
+    App.__dragCancel = null;
+    if (!f) return false;
+    try { f(); } catch (e) { }
+    return true;
+  };
   /* 拖拽状态清理：pointerup 丢失 / 切窗口 / 失焦时兜底，避免永远「拖不动」 */
   function clearDragState() {
+    App.cancelDrag();
     document.body.classList.remove('cv-dragging');
     document.body.classList.remove('marquee-drag');
     document.body.classList.remove('alt-down');
@@ -4925,8 +5973,7 @@
     App.toast('已撤销');
   };
   App.redo = function () {
-    if (!App.future || !App.future.length) { App.toast('没有可重做的步骤'); return false; }
-    if (App.hi >= App.hist.length - 1) return;
+    if (!App.hist || App.hi >= App.hist.length - 1) { App.toast('没有可重做的步骤'); return false; }
     App.hi++; App.doc = JSON.parse(App.hist[App.hi]); App.sel = null; App.apply(); saveLocal();
     if (window.Panels) Panels.syncHist();
     App.toast('已重做');
@@ -4960,6 +6007,13 @@
   };
   App.setRatio = function (id) {
     var RT = CV.ratioOf(id);
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
+      App.doc.ratio = id;
+      if (App.doc.skill) App.doc.skill.ratio = CV.skillRatioOf(id);
+      App.recompose({ ratio: id });
+      App.toast('画幅：' + RT.name + ' · ' + RT.w + '×' + RT.h, 'ok');
+      return;
+    }
     var wasP = App.doc.h > App.doc.w;
     var nowP = RT.h > RT.w;
     if (wasP !== nowP) {
@@ -5166,8 +6220,7 @@
       var i = App.multi.indexOf(id);
       if (i > -1) App.multi.splice(i, 1);
       else App.multi.push(id);
-      if (!App.multi.length) App.multi = [id];
-      App.sel = App.multi[App.multi.length - 1];
+      App.sel = App.multi.length ? App.multi[App.multi.length - 1] : null;
     } else {
       App.multi = [id];
       App.sel = id;
@@ -5261,6 +6314,7 @@
     var host = $('#selLayer');
     if (!host) return;
     host.innerHTML = '';
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) { drawSkillSel(host); return; }
     var cb = clusterSelBounds();
     if (cb) {
       var b = $('#selBox') || document.createElement('div');
@@ -5307,8 +6361,9 @@
       if (l.id === App.sel) {
         var tag = document.createElement('div');
         tag.className = 'tag';
+        var M1 = CV.metrics(App.doc);
         tag.textContent = (set.length > 1 ? set.length + ' 个 · ' : '') + (l.role || l.type) + ' · ' +
-          Math.round(l.w) + ' × ' + Math.round(el2.offsetHeight);
+          Math.round(M1.w(l.w)) + ' × ' + Math.round(el2.offsetHeight);
         box.appendChild(tag);
         ['nw', 'ne', 'sw', 'se'].forEach(function (k) {
           if (l.type === 'text' && (k === 'nw' || k === 'sw')) return;
@@ -5321,6 +6376,25 @@
       }
       host.appendChild(box);
     });
+  }
+  /* skills 版式：选择框只画框和标签（版式尺寸由真源算，不给缩放手柄） */
+  var SK_LABEL = CV.SK_LABEL || {};
+  function drawSkillSel(host) {
+    var sel = CV.skolSel || {};
+    if (!sel.key) { showSelInfo([]); return; }
+    var el2 = CV.skillEl(sel.key);
+    var box = CV.skillRect(el2);
+    if (!box) return;
+    var d = document.createElement('div');
+    d.className = 'sel';
+    d.style.cssText = 'position:absolute;left:' + box.x + 'px;top:' + box.y + 'px;width:' + box.w + 'px;height:' + box.h + 'px;pointer-events:none';
+    var tg = document.createElement('div');
+    tg.className = 'tag';
+    tg.textContent = (SK_LABEL[sel.key] || sel.key) + ' · ' + Math.round(box.w) + '×' + Math.round(box.h) +
+      (CV.__skFieldOf && CV.__skFieldOf[sel.key] ? ' · 双击改字' : '');
+    d.appendChild(tg);
+    host.appendChild(d);
+    showSelInfo([]);
   }
   App.drawSel = drawSel;
 
@@ -5346,6 +6420,7 @@
   window.addEventListener('blur', function () { document.body.classList.remove('alt-down'); });
   /* ---------------- 画布交互 ---------------- */
   function bindStage(root) {
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) { CV.bindSkill(root, App); return; }
     if (root._bound) return;
     root._bound = true;
     /* 中键：任意位置起框选，顺便压掉浏览器自动滚动 */
@@ -5480,7 +6555,17 @@
       el.style.left = M1.x(l.x) + 'px'; el.style.top = M1.y(l.y) + 'px';
       drawSel();
     }
+    function cancel() {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      document.body.classList.remove('cv-dragging');
+      showGuides([]);
+      if (group) group.forEach(function (g) { var L = App.getLayer(g.id); if (L) { L.x = g.x; L.y = g.y; } });
+      else { l.x = ox; l.y = oy; }
+      App.apply();
+    }
     function up() {
+      App.__dragCancel = null;
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', up);
       document.body.classList.remove('cv-dragging');
@@ -5491,6 +6576,7 @@
         if (window.Panels) Panels.syncInspector();
       }
     }
+    App.__dragCancel = cancel;
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);
   }
@@ -5518,7 +6604,7 @@
     var ratio = o.w ? o.h / o.w : 1;
     document.body.classList.add('cv-dragging');
     function move(ev) {
-      var dx = (ev.clientX - sx) * z, dy = (ev.clientY - sy) * z;
+      var dx = (ev.clientX - sx) * z.x, dy = (ev.clientY - sy) * z.y;
       var x = o.x, y = o.y, w = o.w, h = o.h;
       if (dir.indexOf('e') > -1) w = o.w + dx;
       if (dir.indexOf('w') > -1) { w = o.w - dx; x = o.x + dx; }
@@ -5532,7 +6618,17 @@
       CV.applyLayer(el, l, App.doc);
       drawSel();
     }
+    function cancel() {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      document.body.classList.remove('cv-dragging');
+      l.x = o.x; l.y = o.y; l.w = o.w;
+      if (l.type !== 'text') l.h = o.h;
+      CV.applyLayer(el, l, App.doc);
+      App.apply();
+    }
     function up() {
+      App.__dragCancel = null;
       document.removeEventListener('pointermove', move);
       document.removeEventListener('pointerup', up);
       document.body.classList.remove('cv-dragging');
@@ -5540,6 +6636,7 @@
       App.commit();
       if (window.Panels) Panels.syncInspector();
     }
+    App.__dragCancel = cancel;
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);
   }
@@ -5589,9 +6686,16 @@
         }
       });
       App.selectMany(ids);
-      if (ids.length) App.toast('已框选 ' + ids.length + ' 个' + (onlyIcon ? '图标' : '图层'), 'ok');
-      else App.toast(onlyIcon ? '范围内没有图标' : '框选范围内没有图层');
+      if (!ids.length) App.toast(onlyIcon ? '范围内没有图标' : '框选范围内没有图层');
     }
+    App.__dragCancel = function () {
+      document.removeEventListener('pointermove', move);
+      document.removeEventListener('pointerup', up);
+      document.removeEventListener('pointercancel', up);
+      document.body.classList.remove('marquee-drag');
+      var mv = document.querySelector('.marquee');
+      if (mv) mv.remove();
+    };
     document.addEventListener('pointermove', move);
     document.addEventListener('pointerup', up);
     document.addEventListener('pointercancel', up);
@@ -6090,10 +7194,11 @@
   };
   App.nudge = function (dx, dy) {
     var set = App.selSet(); if (!set.length) return;
+    var M = CV.metrics(App.doc);
     set.forEach(function (l) {
       l.x += dx; l.y += dy;
       var el = App.map[l.id];
-      if (el) { el.style.left = l.x + 'px'; el.style.top = l.y + 'px'; }
+      if (el) { el.style.left = M.x(l.x) + 'px'; el.style.top = M.y(l.y) + 'px'; }
     });
     drawSel();
     if (window.Panels) Panels.syncInspector();
@@ -6357,8 +7462,27 @@
     if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); App.duplicate(); return; }
     if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); App.selectAll(); return; }
     if (inField) return;
-    if (e.key === 'Escape') { if (!App.editing) App.deselect(); return; }
+    if (e.key === 'Escape') {
+      if (App.__dragCancel && App.cancelDrag()) { e.preventDefault(); return; }
+      if (!App.editing) App.deselect();
+      return;
+    }
+    var skSel = (CV.isSkillDoc && CV.isSkillDoc(App.doc)) ? (CV.skolSel && CV.skolSel.key) : null;
+    if (skSel && (e.key === 'Delete' || e.key === 'Backspace')) {
+      e.preventDefault(); CV.skResetOffset(skSel); App.pushHist(); App.apply(); App.commit(); return;
+    }
+    if (skSel && (e.key === 'Enter' || e.key === 'F2')) {
+      e.preventDefault(); CV.skEdit(skSel); return;
+    }
     if (e.key === 'Delete' || e.key === 'Backspace') { e.preventDefault(); App.removeSel(); return; }
+    if (skSel && e.key.indexOf('Arrow') === 0) {
+      e.preventDefault();
+      var ss = e.shiftKey ? 10 : 1;
+      CV.skNudge(skSel, e.key === 'ArrowLeft' ? -ss : e.key === 'ArrowRight' ? ss : 0,
+        e.key === 'ArrowUp' ? -ss : e.key === 'ArrowDown' ? ss : 0);
+      App.commit();
+      return;
+    }
     if (e.key.indexOf('Arrow') === 0) {
       e.preventDefault();
       var s = e.shiftKey ? 10 : 1;
@@ -6399,7 +7523,7 @@
   App.boot = function () {
     stampBuild();
     var doc = App.loadLocal();
-    if (!doc || !doc.layers) doc = CV.compose('swiss', 'hero', CV.defaultContent(), 'land');
+    if (!doc || !doc.layers) doc = CV.compose('press', 'hero', CV.defaultContent(), '169');
     if (!doc.ratio) doc.ratio = 'land';
     /* 版式升级：老存档按当前预设自动重排，避免看到过期布局 */
     var prevPv = doc.pv;

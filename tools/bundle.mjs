@@ -7,7 +7,8 @@ import { fileURLToPath } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 
-export const ORDER = ['model.js', 'ratios.js', 'bgpatterns.js', 'presets.js', 'render.js', 'panels.js', 'studio.js'];
+export const ORDER = ['model.js', 'ratios.js', 'bgpatterns.js', 'presets.js', 'render.js',
+  'skill.spec.js', 'skill.js', 'skill.render.js', 'panels.js', 'studio.js'];
 
 export function bundlePath() {
   return path.join(ROOT, 'assets', 'js', 'bundle.js');

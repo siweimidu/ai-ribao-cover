@@ -66,3 +66,51 @@
 ---
 
 > 本机已按你的要求在此轮工作结束后关机。明日开机后双击 `启动工作室.cmd` 即可继续。
+
+---
+
+# 第二轮（skills 真源 + 交互修复）
+
+## 一句话状态
+
+报纸头版 / 极简圆阵 两套版式改成**直接跑 cover-studio skills 的渲染器**，
+press/swiss × 7 画幅 = **14 例逐像素 0 差异**；拖拽/选择/缩放链路修完 10 个缺陷，
+62 项交互回归 **61 PASS / 0 FAIL**（1 项是「多选整体缩放」本身不存在，不是 bug）。
+自检 15 项全绿，出图 API 正常。
+
+## 新增的入口
+
+    node tools/sync-skill.mjs "<解包后的 skills 目录>"   # 从 skills 重新生成 CSS/渲染器/色表 + 复制底纹字体
+    node tools/parity.mjs                                # 同一份数据：skills 出图 vs 站点出图，逐像素比
+    node tools/t-parity-matrix.mjs                       # press/swiss × 7 画幅 矩阵对拍（应全 0）
+    node tools/t-drag-audit.mjs                          # 62 项拖拽/选择/缩放/落点回归
+    node tools/t-skillflow.mjs / t-skilledit.mjs         # skills 模式：默认档、旧档迁移、画幅、改字、位移
+
+## 结构变化
+
+- `doc.engine = 'skill'` 的文档走新引擎：`CV.renderSkill()`（assets/js/skill.js）
+- 真源代码生成物（勿手改）：assets/css/skill.css、assets/js/skill.render.js、assets/js/skill.spec.js
+- 详情见 `docs/skill-engine.md`
+- 默认新文档 = skills 报纸头版；老存档（pv < p24）打开时自动按 skills 重排，文案保留
+
+## 这轮修掉的交互缺陷
+
+| 编号 | 症状 | 根因 |
+|---|---|---|
+| D1 | 拽角手柄一拖图层塌成 0×0、w/h 变 NaN、存档写 null | `startResize` 把 screenToDoc 返回的 {x,y} 当标量 |
+| D2 | Ctrl+Y / Ctrl+Shift+Z 永久无效 | redo 判断依赖从未赋值的 App.future |
+| D3 | 方向键微移把设计单位当像素写，layers 跳动 | `App.nudge` 漏了 CV.metrics 换算 |
+| D4 | 拖拽中切窗口/失焦，文档监听器泄漏、之后一直「拖不动」 | clearDragState 不摘监听 |
+| D5 | 拖拽中按 Esc 只清选中、不回退位置 | 无取消通道 |
+| D6 | 竖版拖图标落点整体偏上 | 用 (top差/200) 当每单位像素，而 y 轴是分段线性 |
+| D7 | Shift 点唯一选中层无法取消选中 | `if (!App.multi.length) App.multi = [id]` |
+| D8 | 旋转过的图层点四角空白也命中 | 命中用 getBoundingClientRect，没反算旋转 |
+| D9 | 选择框尺寸标签两个维度单位不一致 | 一个用母版单位、一个用画布像素 |
+| D10 | 框选一次弹两条 toast | 两处都提示 |
+
+## 已知不足（留给下一轮）
+
+1. 只有 press / swiss 是 skills 真源，其余 19 套仍是站点自己的图层体系。
+2. 多选整体缩放没有实现（审计标 N/A）——要做得先决定「按联合框还是按主选缩放」。
+3. GitHub Pages 是静态托管，出图（api/render）只有本地服务可用；线上只能预览与导出 JSON/HTML。
+4. skills 的 `.foot` 只有 CSS 没有元素，所以「底部行」字段没做。

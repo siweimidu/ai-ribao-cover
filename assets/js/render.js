@@ -339,6 +339,7 @@
 
   CV.render = function (doc, host, opts) {
     opts = opts || {};
+    if (doc && doc.engine === 'skill' && CV.renderSkill) return CV.renderSkill(doc, host, opts);
     CV.__doc = doc;
     host.innerHTML = '';
     var root = document.createElement('div');

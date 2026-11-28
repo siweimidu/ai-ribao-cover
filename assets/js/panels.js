@@ -527,6 +527,12 @@
   }
 
   function placeIcon(ref, mode) {
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
+      CV.skSet('icon', CV.toSkillIcon(ref), true);
+      App.apply(); App.commit();
+      App.toast('主图标：' + CV.iconLabel(ref), 'ok');
+      return;
+    }
     if (mode === 'layer') {
       App.addLayer(CV.I('icon', ref, { x: 720, y: 220, w: 260, h: 260 }), true);
       App.toast('已插入图层：' + CV.iconLabel(ref), 'ok');
@@ -1324,12 +1330,71 @@
   }
 
   /* ---------- 检查器 ---------- */
+  /* ---------- skills 版式（press / swiss）：字段直接对真源 ---------- */
+  function skillPane() {
+    var sk = App.doc.skill || {};
+    var out = el('div');
+    var put = function (k, v) { CV.skSet(k, v); };
+    var putHard = function (k, v) { CV.skSet(k, v); App.commit(); };
+
+    var ta = document.createElement('textarea');
+    ta.className = 'input'; ta.rows = 2; ta.value = String(skBug(sk.title));
+    ta.addEventListener('input', function () { put('title', ta.value); });
+    ta.addEventListener('change', function () { App.commit(); });
+
+    var BG = ['17-skeuomorphism', '16-flat', '26-editorial', '25-nordic', '09-memphis', '14-neumorphism', '28-mono', '29-grid', '06-artnouveau', '18-material'];
+    var bs = document.createElement('select');
+    bs.className = 'input';
+    BG.forEach(function (b) {
+      var o = document.createElement('option');
+      o.value = b; o.textContent = b;
+      if (b === sk.bg) o.selected = true;
+      bs.appendChild(o);
+    });
+    bs.addEventListener('change', function () { putHard('bg', bs.value); });
+
+    var icb = el('button', 'btn sm', '主图标：' + (sk.icon ? String(sk.icon).split('/').slice(-2, -1)[0] || sk.icon : '未选'));
+    icb.type = 'button';
+    icb.addEventListener('click', function () { App.toast('在左侧图标库里单击任意图标 = 换主图标', ''); });
+
+    var reset = el('button', 'btn sm', '把这张图所有手动位移复位');
+    reset.type = 'button';
+    reset.addEventListener('click', function () {
+      App.doc.skill.off = {};
+      App.apply(); App.commit();
+      App.toast('已复位', 'ok');
+    });
+
+    out.appendChild(group('skills · ' + (sk.layout === 'press' ? '报纸头版 press' : '极简圆阵 swiss'), [
+      rowField('主标题', ta, '一行一句 · press 主标题 / swiss 取第二行当产品名'),
+      rowField('品牌名', input(sk.brand, function (v) { put('brand', v); }), 'swiss 左侧大字'),
+      rowField('产品名', input(sk.product, function (v) { put('product', v); }), 'swiss 品牌色第二行'),
+      rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD'),
+      rowField('期号', num(sk.issue, function (v) { put('issue', v); }), '报头 AI日报 | 第 N 期'),
+      rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
+      rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
+
+      rowField('底纹', bs, '10 张信息底纹'),
+      rowField('图标数量', slider(sk.iconCount || 9, 1, 9, 1, function (v) { CV.skSet('iconCount', v); }, function (v) { return v + ' 个'; }), '圆阵用到的品牌数'),
+      rowField('主图标', icb, ''),
+      reset
+    ]));
+
+    var note = el('div', 'note');
+    note.innerHTML = '<b>这一套就是 skills 真源</b>：几何、字号、描边、圆阵全部由 cover-studio 的渲染器算，' +
+      '站点只提供编辑。拖拽会额外叠一个位移；双击文字可改词。';
+    out.appendChild(note);
+    return out;
+  }
+  function skBug(v) { return v == null ? '' : String(v); }
+
   function syncInspector() {
     setTimeout(function () { bindRangeFills(document); }, 0);
     var p = $('#paneProps');
     if (!p) return;
-    var l = App.selLayer();
     p.innerHTML = '';
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) { p.appendChild(skillPane()); return; }
+    var l = App.selLayer();
     if (!l) {
       p.appendChild(group('画布', [
         el('p', 'empty', '点画布上的元素开始编辑；双击文字直接改。')
@@ -1499,10 +1564,43 @@
   }
 
   /* ---------- 图层列表 ---------- */
+  /* skills 版式的「图层」= 版式里可点选的那几块，顺序按真源叠放 */
+  var SK_ROWS = {
+    press: ['masthead', 'date', 'hero', 'title'],
+    swiss: ['masthead', 'date', 'brand', 'product', 'rule', 'kicker', 'icons']
+  };
+  function skillLayerList(p) {
+    var sk = App.doc.skill || {};
+    var list = el('div', 'layerlist');
+    (SK_ROWS[sk.layout] || SK_ROWS.press).forEach(function (key) {
+      var sk2 = CV.SK_LABEL || {};
+      var r = el('div', 'lrow' + (App.sel === 'sk:' + key ? ' on' : ''));
+      r.appendChild(el('span', 'ty', '◼'));
+      r.appendChild(el('span', 'tx', sk2[key] || key));
+      var off = (sk.off || {})[key];
+      var dot = el('span', 'eye', off ? '⟲' : '·');
+      dot.style.cursor = off ? 'pointer' : 'default';
+      dot.title = off ? '已手动位移 ' + off.x + ',' + off.y + ' —— 点这里复位' : '未位移';
+      dot.style.opacity = off ? '1' : '.3';
+      dot.addEventListener('click', function (e) {
+        e.stopPropagation();
+        CV.skResetOffset(key); App.pushHist(); App.apply(); App.commit();
+      });
+      r.appendChild(dot);
+      r.addEventListener('click', function () { CV.skSelect(key); });
+      list.appendChild(r);
+    });
+    p.appendChild(list);
+    var note = el('div', 'note');
+    note.innerHTML = '版式位置由 skills 真源算，<b>拖拽只会叠一个位移</b>；点 ⟲ 复位。';
+    p.appendChild(note);
+  }
+
   function syncLayers() {
     var p = $('#paneLayers');
     if (!p) return;
     p.innerHTML = '';
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) { skillLayerList(p); return; }
     var bar = el('div', 'lyrbar');
     [['清空全部', 'all', '删除画布上所有图层（可撤销）'], ['清空图标', 'icon', '只删图标图层，保留文字与装饰'], ['清空文字', 'text', '只删文字层，保留图标、形状和背景底纹']].forEach(function (o) {
       var b = el('button', 'btn sm', o[0]);
@@ -1971,49 +2069,35 @@
     if (rsel2 && App.doc.ratio) rsel2.value = App.doc.ratio;
   }
 
-  /* 落位：先量出「1 个设计单位 = 多少屏幕像素」，再反算坐标与尺寸。
-     完全不假设缩放方式，舞台怎么套 transform / zoom / 内容缩放都准。 */
+  /* 落位：用画布自身的坐标换算（x 线性、y 分段线性），再按真实渲染矩形校正。
+     不假设缩放方式，舞台怎么套 transform / zoom 都准。 */
   function dropAtCursor(ref, clientX, clientY, tileScreen) {
     var layer = CV.I('icon', ref, { x: 0, y: 0, w: 100, h: 100 });
     App.addLayer(layer, true);
     var el = App.map[layer.id];
     if (!el) return;
-    function put(x, y, w) {
-      layer.x = x; layer.y = y; layer.w = w; layer.h = w;
-      CV.applyLayer(el, layer, App.doc);
-      return el.getBoundingClientRect();
-    }
-    var a = put(0, 0, 100);        // doc(0,0) 的屏幕位置
-    var b = put(200, 200, 100);    // 移动 200 设计单位后的屏幕位置
-    var perX = (b.left - a.left) / 200;   // 屏幕像素 / 设计单位
-    var perY = (b.top - a.top) / 200;
-    if (!isFinite(perX) || !isFinite(perY) || perX === 0 || perY === 0) {
-      App.apply(); App.commit();
-      App.toast('落位失败：无法测量画布缩放', 'err');
-      return;
-    }
+    var M = CV.metrics(App.doc), s = App.stageScale ? App.stageScale() : 1;
+    var perX = (M.k * s) || 1;                              // 屏幕像素 / 设计单位（x）
+    var slopeY = function (y) { return (M.y(y + 1) - M.y(y)) * s || perX; };
+    var r0 = el.getBoundingClientRect();                    // 图层在 doc(0,0) 时的屏幕原点
     var size = Math.max(16, Math.min(1200, Math.round(tileScreen / perX)));
-    var nx = (clientX - a.left) / perX - size / 2;
-    var ny = (clientY - a.top) / perY - size / 2;
-    layer.x = Math.round(nx);
-    layer.y = Math.round(ny);
     layer.w = size; layer.h = size;
+    layer.x = Math.round((clientX - r0.left) / perX - size / 2);
+    layer.y = Math.round(M.iy((clientY - r0.top) / (s || 1)) - size / 2);
     App.apply();
-    /* 布局定稿后再量一次并静默校正（不再触发 apply，避免又一次重排/滚动） */
-    try {
+    /* 定稿后按真实矩形校正两轮（不比公式，直接量） */
+    for (var pass = 0; pass < 2; pass++) {
       var el2 = App.map[layer.id];
-      if (el2) {
-        var r2 = el2.getBoundingClientRect();
-        var dx2 = clientX - (r2.left + r2.width / 2);
-        var dy2 = clientY - (r2.top + r2.height / 2);
-        if (Math.abs(dx2) > 0.6 || Math.abs(dy2) > 0.6) {
-          layer.x = Math.round((layer.x + dx2 / perX) * 10) / 10;
-          layer.y = Math.round((layer.y + dy2 / perY) * 10) / 10;
-          CV.applyLayer(el2, layer, App.doc);
-          if (App.drawSel) App.drawSel();
-        }
-      }
-    } catch (e) { }
+      if (!el2) break;
+      var r2 = el2.getBoundingClientRect();
+      var dx2 = clientX - (r2.left + r2.width / 2);
+      var dy2 = clientY - (r2.top + r2.height / 2);
+      if (Math.abs(dx2) <= 0.6 && Math.abs(dy2) <= 0.6) break;
+      layer.x = Math.round((layer.x + dx2 / perX) * 10) / 10;
+      layer.y = Math.round((layer.y + dy2 / slopeY(layer.y)) * 10) / 10;
+      CV.applyLayer(el2, layer, App.doc);
+      if (App.drawSel) App.drawSel();
+    }
     App.commit();
     App.toast('落点 (' + layer.x + ',' + layer.y + ') · 尺寸 ' + size + '（屏幕 ' + Math.round(size * perX) + 'px）', 'ok');
     try {

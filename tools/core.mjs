@@ -83,9 +83,24 @@ export function findFont(name) {
 }
 
 /* ------------------ Playwright ------------------ */
+/* chrome.mjs 不会去猜系统 Chrome；本机装了 Chrome / Edge 就直接指过去，
+   省得用户为了出图先去配 CHROME_PATH */
+function sniffChrome() {
+  if (process.env.CHROME_PATH) return process.env.CHROME_PATH;
+  const cands = [
+    'C:/Program Files/Google/Chrome/Application/chrome.exe',
+    'C:/Program Files (x86)/Google/Chrome/Application/chrome.exe',
+    path.join(os.homedir(), 'AppData/Local/Google/Chrome/Application/chrome.exe'),
+    'C:/Program Files (x86)/Microsoft/Edge/Application/msedge.exe',
+    'C:/Program Files/Microsoft/Edge/Application/msedge.exe'
+  ];
+  for (const c of cands) if (fs.existsSync(c)) { process.env.CHROME_PATH = c; return c; }
+  return null;
+}
 let browserPromise = null;
 async function getBrowser() {
   if (!browserPromise) {
+    sniffChrome();
     try {
       const mod = await import(pathToFileURL(CHROME_HELPER).href);
       browserPromise = mod.launch();

@@ -8,6 +8,34 @@
 - **189 个 AI 品牌图标**（1460 个 PNG）：**按公司分组**列出全部变体。**左键按住拖进画布**（拖动时有半透明预览、画布高亮、松手落位），单击设为主视觉，**右键弹出变体面板**。
 - **一键出图**：本地 Playwright 渲染，PNG 直接落到 out/，2× / 3× 任选。
 - **AI 生成**：离线智能解析 → 直连模型 → 粘贴 JSON，三条路任选。
+- **skills 真源**（v2）：报纸头版 / 极简圆阵 两套版式直接跑 **cover-studio skills** 的渲染代码，
+  几何、字号、描边、圆阵与 skills 出图**逐像素一致**（7 种画幅实测 0 差异）。
+
+---
+
+## skills 真源（报纸头版 / 极简圆阵）
+
+这两套版式不是「照着 skills 做像」，而是**直接跑 skills 的渲染器**：
+
+    node tools/sync-skill.mjs "C:\Users\35238\Desktop\AI日报封面skills\<解包目录>"
+
+它把 skills 包里的 CSS / 渲染器 / 图标色表**生成**成三份文件，并从 skills 复制底纹与字体：
+
+    assets/css/skill.css         （生成，勿手改）
+    assets/js/skill.render.js    （生成，勿手改：skills 的 renderCover 原样搬进来）
+    assets/js/skill.spec.js      （生成，勿手改：ICON_COLORS / ICON_PATTERNS / ICON_SIZES / RATIO_SIZES）
+    assets/backgrounds/         10 张信息底纹
+    assets/font/MiSans-Bold.ttf  MiSans-Medium.ttf（skills 的 foot / kicker 要用）
+
+工作方式：`CV.renderSkill()` 把 skills 的原生画幅（16:9 = 1920×1080 等）缩放到画布上，
+按 `[data-sk]` 给「日期票据 / 报头 / 主图标 / 主标题 / 圆阵 / 品牌名 / 产品名 / 色条 / 副标行」打标，
+拖拽只叠一个位移（`doc.skill.off`），双击改字写回 `doc.skill`，然后整页重排 —— 排版永远是 skills 算的。
+
+验收闸门：
+
+    node tools/parity.mjs          # 同一份数据 → skills 出图 vs 站点出图，逐像素比
+    node tools/t-parity-matrix.mjs # press/swiss × 7 画幅 矩阵对拍
+    node tools/t-drag-audit.mjs    # 62 项拖拽/选择/缩放交互回归
 
 ---
 

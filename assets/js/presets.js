@@ -1174,75 +1174,22 @@
       }
     },
 
-    /* 26 —— 报纸版式（cover-studio press） */
+    /* 26 —— 报纸头版（cover-studio press，像素级对齐 skills 真源） */
     {
-      id: 'press', name: '报纸版式', sub: 'cover-studio · 票据日期 + 巨型图标',
+      id: 'press', name: '报纸头版', sub: 'skills · press · 票据日期 + 巨型图标',
+      engine: 'skill', sk: 'press',
       t: { ink: '#14100a', orange: '#e8612a', yellow: '#ffc21a', navy: '#1f2c4e' },
-      bg: '#efe9dc', paperCfg: { on: false, opacity: 10, noise: 12, scale: 360 }, fx: [], dark: false,
-      title: { font: 'heavy', size: 96, weight: 900, lh: 1.06, ls: -.02, color: '#ffc21a', fit: true, maxH: 600,
-               stroke: 9, strokeColor: '#151515', stroke2: 4, stroke2Color: '#ffffff' },
-      decor: function (x) {
-        var t = x.t, L = x.L, c = x.c, Wd = x.W, Ht = x.H;
-        var k = function (v) { return Math.round(v * Wd / 1920); };
-        var iss = CV.todayIssue();
-        x.add(CV.S('edge', 'round', { x: 0, y: 0, w: Wd, h: Ht, color: '#fbf7ee', radius: 0, bw: k(24), bc: '#fbf7ee' }));
-        x.add(CV.S('edge2', 'round', { x: k(24), y: k(24), w: Wd - k(48), h: Ht - k(48), color: 'transparent', radius: 0, bw: k(2), bc: 'rgba(45,34,20,.28)' }));
-        x.add(CV.S('dbox', 'round', { x: k(64), y: k(30), w: k(350), h: k(196), color: 'rgba(251,244,232,.86)', radius: k(4), bw: k(4), bc: t.orange, rot: -3.5, shadow: k(7) + 'px ' + k(8) + 'px 0 rgba(232,97,42,.16)' }));
-        x.add(CV.T('ticket_y', iss.date.slice(0, 4), { x: k(56), y: k(58), w: k(348), size: k(54), font: 'heavy', weight: 900, align: 'center', color: t.orange, rot: -3.5, ls: .04 }));
-        x.add(CV.T('ticket_md', iss.date.slice(5).replace('.', '-'), { x: k(56), y: k(112), w: k(348), size: k(54), font: 'heavy', weight: 900, align: 'center', color: t.orange, rot: -3.5, ls: .04 }));
-        x.add(CV.T('ticket_issue', '第 ' + iss.issue + ' 期', { x: k(56), y: k(168), w: k(348), size: k(24), font: 'heavy', weight: 900, align: 'center', color: t.orange, rot: -3.5, ls: .06 }));
-        ['series', 'date'].forEach(function (r) { var l = find(L, r); if (l) l.opacity = 0; });
-        var mast = find(L, 'kicker');
-        if (mast) merge(mast, { x: k(420), y: k(4), w: k(1480), size: k(84), font: 'heavy', weight: 900, ls: .01, color: t.navy, text: 'AI日报 | 第 ' + iss.issue + ' 期', opacity: 1, stroke: k(6), strokeColor: '#ffffff' });
-        var hero = find(L, 'icon');   /* hero_icon_transparent */
-        if (hero) merge(hero, { x: k(6), y: k(330), w: k(680), h: k(680), blend: 'multiply', filter: 'drop-shadow(0 ' + k(14) + 'px ' + k(20) + 'px rgba(25,30,45,.26))' });
-        var ti = find(L, 'title');
-        if (ti) merge(ti, { x: k(710), y: k(360), w: k(1150), size: k(150), font: 'heavy', weight: 900, lh: 1.06, ls: -.02, color: t.yellow,
-          stroke: k(9), strokeColor: '#151515', stroke2: k(4), stroke2Color: '#ffffff', fit: true, maxH: k(600), align: 'left' });
-        var ft = find(L, 'foot');
-        if (ft) ft.opacity = 0;   /* 参考图无页脚 */
-        ['sub', 'rule', 'footline'].forEach(function (r) { var l = find(L, r); if (l) l.opacity = 0; });
-      }
+      bg: '#efe9dc', dark: false,
+      title: { font: 'heavy', size: 96, weight: 900, lh: 1.02, ls: -.02, color: '#ffc21a', fit: true }
     },
 
-    /* 27 —— 简报版式（cover-studio swiss） */
+    /* 27 —— 极简圆阵（cover-studio swiss，像素级对齐 skills 真源） */
     {
-      id: 'swiss2', name: '简报版式', sub: 'cover-studio · 品牌名 + 九宫圆阵',
-      t: { ink: '#101114', orange: '#e8612a', navy: '#1f2c4e' },
-      bg: '#ffffff', paperCfg: { on: false, opacity: 0, noise: 0, scale: 360 }, fx: [], dark: false,
-      title: { font: 'heavy', size: 96, weight: 900, lh: 1.02, ls: -.03, color: '#101114', fit: true, maxH: 170 },
-      decor: function (x) {
-        var t = x.t, L = x.L, c = x.c, Wd = x.W, Ht = x.H;
-        var k = function (v) { return Math.round(v * Wd / 1920); };
-        var main = c.icon || 'DeepSeek/DeepSeek#symbol-color';
-        var ring = CV.ringColorFor(main);
-        var tone = (ring === '#000000') ? '#5a5a5a' : ring;
-        x.bgOverride = 'radial-gradient(88% 88% at 50% 50%,#ffffff 0%,#ffffff 44%,rgba(255,255,255,0) 100%),' +
-          'linear-gradient(45deg,' + CV.tint(tone, 0.60) + ' 0%,' + CV.tint(tone, 0.88) + ' 24%,#ffffff 50%,#ffffff 62%,' +
-          CV.tint(tone, 0.89) + ' 78%,' + CV.tint(tone, 0.66) + ' 100%)';
-        var iss = CV.todayIssue();
-        var lines = String(c.title || '').split('\n');
-        var ti = find(L, 'title');
-        if (ti) merge(ti, { x: k(112), y: k(330), w: k(1040), size: k(150), font: 'heavy', weight: 900, lh: 1.02, ls: -.03, color: t.ink, text: (lines[0] || '').trim(), fit: true, maxH: k(170) });
-        var pr = find(L, 'sub');
-        if (pr) merge(pr, { x: k(112), y: k(505), w: k(1040), size: k(150), font: 'heavy', weight: 900, lh: 1.02, ls: -.03, color: tone, text: (lines.slice(1).join(' ') || String(c.kicker || '')).trim(), fit: true, maxH: k(170), opacity: 1 });
-        x.add(CV.S('hili', 'bar', { x: k(114), y: k(680), w: k(420), h: k(26), color: tone, opacity: .22, radius: k(3) }));
-        var mast = find(L, 'kicker');
-        if (mast) merge(mast, { x: k(460), y: k(20), w: k(760), size: k(64), font: 'heavy', weight: 900, ls: .01, color: t.navy, text: 'AI日报 | 第 ' + iss.issue + ' 期', opacity: 1, stroke: k(6), strokeColor: '#ffffff' });
-        x.add(CV.S('dbox', 'round', { x: k(64), y: k(30), w: k(260), h: k(140), color: 'rgba(251,244,232,.86)', radius: k(4), bw: k(4), bc: t.orange, rot: -3.5, shadow: k(7) + 'px ' + k(8) + 'px 0 rgba(232,97,42,.16)' }));
-        var se2 = find(L, 'series');
-        if (se2) merge(se2, { x: k(64), y: k(56), w: k(260), size: k(48), font: 'heavy', weight: 900, align: 'center', color: t.orange, text: iss.date, rot: -3.5, opacity: 1 });
-        var d = k(190), gap = Math.round(d * 0.06);
-        var gx = Wd - k(48) - (3 * d + 2 * gap);
-        var gy = Math.round(Ht / 2 - (3 * d + 2 * gap) / 2);
-        var pool = [main].concat((CV.JUYA_POOL || []).filter(function (p) { return p !== main; }).slice(0, 8));
-        for (var i2 = 0; i2 < 9; i2++) {
-          var cx2 = gx + (i2 % 3) * (d + gap), cy2 = gy + Math.floor(i2 / 3) * (d + gap);
-          x.add(CV.S('ring' + i2, 'circle', { x: cx2, y: cy2, w: d, h: d, color: '#ffffff', radius: 999, bw: Math.max(2, Math.round(d * 0.028)), bc: CV.ringColorFor(pool[i2] || main) }));
-          x.add(CV.I('ricon' + i2, pool[i2] || main, { x: cx2 + Math.round(d * 0.23), y: cy2 + Math.round(d * 0.23), w: Math.round(d * 0.54), h: Math.round(d * 0.54) }));
-        }
-        ['icon', 'date', 'rule', 'foot', 'footline'].forEach(function (r) { var l = find(L, r); if (l) l.opacity = 0; });
-      }
+      id: 'swiss2', name: '极简圆阵', sub: 'skills · swiss · 品牌名 + 九宫圆阵',
+      engine: 'skill', sk: 'swiss',
+      t: { ink: '#101114', orange: '#e8612a', navy: '#1f2c4e', blue: '#2f6bff' },
+      bg: 'linear-gradient(45deg,rgba(47,107,255,.4) 0%,rgba(47,107,255,.12) 24%,#ffffff 50%,#ffffff 62%,rgba(47,107,255,.11) 78%,rgba(47,107,255,.34) 100%)', dark: false,
+      title: { font: 'heavy', size: 132, weight: 900, lh: 1.02, ls: -.03, color: '#101114', fit: true }
     }
 
   ];
@@ -1767,7 +1714,7 @@
     return { date: y + '.' + mm + '.' + dd, issue: issue };
   };
 
-  CV.PRESET_VERSION = 'p23';
+  CV.PRESET_VERSION = 'p24';
 
   CV.styleById = function (id) {
     for (var i = 0; i < CV.STYLES.length; i++) if (CV.STYLES[i].id === id) return CV.STYLES[i];
@@ -1782,6 +1729,7 @@
   CV.compose = function (styleId, layoutId, content, ratio) {
     var p = CV.styleById(styleId);
     var RT = CV.ratioOf ? CV.ratioOf(ratio) : { id: "land", w: W, h: H };
+    if (p.engine === 'skill' && CV.composeSkill) return CV.composeSkill(p, content, RT.id);
     var LO = CV.layoutById(layoutId);
     var portrait = RT.h > RT.w;
     if (!!LO.tall !== portrait) {
