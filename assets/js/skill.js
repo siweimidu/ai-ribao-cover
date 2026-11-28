@@ -340,9 +340,14 @@
       if (!ok) return;
       App.doc.skill[field] = v;
       if (field === 'header' && !v.trim()) delete App.doc.skill.header;
+      App.doc.content = App.doc.content || {};
+      if (field === 'title') App.doc.content.title = v;
+      else if (field === 'kicker') App.doc.content.kicker = v;
+      else if (field === 'date') App.doc.content.date = String(v).replace(/-/g, '.');
       if (App.pushHist) App.pushHist();
       App.apply();
       if (App.commit) App.commit();
+      if (window.Panels && Panels.syncContent) Panels.syncContent();
     };
     ta.addEventListener('keydown', function (e) {
       if (e.key === 'Escape') { e.preventDefault(); commit(false); }

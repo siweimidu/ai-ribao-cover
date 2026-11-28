@@ -177,7 +177,32 @@
     p.appendChild(rowField('重排', gen, '保留全部文案'));
   }
 
+  var SK_ROLE = { title: 'title', kicker: 'kicker', date: 'date', series: 'brand' };
+  function syncContent() {
+    if (!(CV.isSkillDoc && CV.isSkillDoc(App.doc))) return;
+    var sk = App.doc.skill || {};
+    var c = App.doc.content || {};
+    document.querySelectorAll('#paneContent [data-k]').forEach(function (n) {
+      var k = n.dataset.k;
+      var v = k === 'title' ? sk.title : k === 'kicker' ? sk.kicker : k === 'date' ? sk.date : c[k];
+      if (v != null && n.value !== String(v)) n.value = String(v);
+    });
+    var ic = document.getElementById('btnPickIcon');
+    if (ic) ic.textContent = '当前：' + (sk.icon ? String(sk.icon).split('/').slice(-2, -1)[0] : '未选择') + ' · 换一个';
+  }
+
   function setRole(role, value, live) {
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
+      var f = SK_ROLE[role];
+      if (f) {
+        App.doc.skill[f] = role === 'date' ? String(value).replace(/[.\/]/g, '-') : value;
+        if (!App.doc.content) App.doc.content = {};
+        App.doc.content[role] = value;
+        if (App.schedule) App.schedule(); else App.apply();
+      }
+      if (!live) App.commit();
+      return;
+    }
     var l = null;
     App.doc.layers.forEach(function (x) { if (x.role === role && x.type === 'text' && !l) l = x; });
     if (!l) return;
@@ -2254,7 +2279,7 @@
 
   window.Panels = {
     init: init, afterBoot: afterBoot,
-    syncInspector: syncInspector, syncLayers: syncLayers, syncStyles: syncStyles,
+    syncInspector: syncInspector, syncLayers: syncLayers, syncStyles: syncStyles, syncContent: syncContent,
     syncHist: syncHist, showShot: showShot, syncCanvas: syncCanvas, commit: function () { if (App) App.commit(); },
     smartParse: smartParse
   };
