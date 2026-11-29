@@ -105,3 +105,17 @@ skills 包 (template.html)
   「+」自动补一个没用过的品牌；右键槽位删掉它。
 - 站点图标树现在由 sync 逐张对齐 skills（之前少一张 `阿里通义/Qwen/symbol-color.png`，
   正是它让 review-11 的 swiss 有几张差了 0.2%）。
+## 字体时序（这块最容易出「跟 skills 不一样」的假象）
+
+skills 用 SVG `getBBox` **量字宽**来决定字号。字体没就绪时量出来的是回退字体的宽度，
+于是整版字号都偏（masthead 103→108、title 137→142），看起来「排版不对」，其实是字体没到。三道保险：
+
+1. `<link rel="preload" as="font">` 预加载 MiSans Heavy/Bold/Medium，抢在首绘之前开始下载；
+2. 出图页 `render.html` 首绘前 `await CV.skEnsureFonts()`，**但最多等 8 秒**（网络差也不卡死）；
+3. `document.fonts` 的 `loadingdone` 事件 → 字体晚到自动重排一次；编辑器则整屏重绘。
+
+另外把外链 Google Fonts 改成**非阻塞**（`media="print" onload`），
+它在国内网络下会挂住整页加载——那也是「线上看着不对」的元凶之一。
+
+自查：`node tools/t-review11.mjs`（本地）、
+`$env:SITE_BASE='https://siweimidu.github.io/ai-ribao-cover'; node tools/t-review11.mjs`（线上）。
