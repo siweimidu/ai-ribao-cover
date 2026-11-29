@@ -123,3 +123,33 @@ press/swiss × 7 画幅 = **14 例逐像素 0 差异**；拖拽/选择/缩放链
     git clone https://github.com/siweimidu/ai-ribao-cover.git
 
 改完再按 `docs/skill-engine.md` 跑 sync + 对拍，推回 main 后 Pages 会自动重建（约 1 分钟）。
+# 第三轮（skills 数据集进站 + 交互重构）
+
+## 一句话状态
+
+站点能直接吃 skills 的 `review-11.json`，十条封面在站点里出图**与 skills 出图逐像素相同**；
+编辑器重做了拖拽（吸附/参考线/半像素/撤销粒度）、居中（缩放锚点/专注模式）、对齐（6 个对齐命令 + 吸附）。
+
+## 新增入口
+
+    node tools/t-review11.mjs         # 十条：skills 真源 vs 站点渲染，逐像素比（应全 0）
+    node tools/t-export-parity.mjs    # 十条：站点「出图」落地的 PNG vs skills PNG（应全 0）
+    node tools/sync-skill.mjs <skills目录>   # 现在连图标树和 review-*.json 一起同步
+
+## 这轮修的与做的
+
+- 数据契约对齐真源（titleLines / heroIcon / icons+1 / issue 推导 / header 推导 / date 默认今天）
+- 内容面板与 skills 文档双向同步；skills 文档里改文案不再丢
+- 换版式保留 skills 字段（只换 layout），并清理不存在的块位移
+- 图标槽位（主 + 圆阵）可点选、可增删；点图标库即填入选中槽
+- 底纹 10 张缩略图
+- 拖拽：吸附 + 洋红参考线（Shift/Alt 关）、半像素精度、拖动中光标、一次一历史
+- 对齐：水平/垂直居中 + 贴四边
+- 缩放：± / Ctrl+滚轮锚指针 / Ctrl+0 / Ctrl+1 / **专注模式**（收起面板，画布 49%→72%）
+- 修：底纹图标 404（skills 图标树少一张 Qwen symbol-color，sync 现在逐张对齐）
+- 修：顶部工具条在窄窗口换行错位
+
+## 遗留
+
+- 多选整体位移仍未做（skills 版式的块是版式算出来的，多选意义有限）
+- 出图仍只在本机服务可用（GitHub Pages 静态托管）

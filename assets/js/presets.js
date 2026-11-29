@@ -1726,10 +1726,10 @@
     return CV.LAYOUTS[0];
   };
 
-  CV.compose = function (styleId, layoutId, content, ratio) {
+  CV.compose = function (styleId, layoutId, content, ratio, prev) {
     var p = CV.styleById(styleId);
     var RT = CV.ratioOf ? CV.ratioOf(ratio) : { id: "land", w: W, h: H };
-    if (p.engine === 'skill' && CV.composeSkill) return CV.composeSkill(p, content, RT.id);
+    if (p.engine === 'skill' && CV.composeSkill) return CV.composeSkill(p, content, RT.id, prev);
     var LO = CV.layoutById(layoutId);
     var portrait = RT.h > RT.w;
     if (!!LO.tall !== portrait) {

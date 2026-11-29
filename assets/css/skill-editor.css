@@ -1,0 +1,40 @@
+/* 编辑器专用：skills 文档的拖拽光标 / 吸附参考线 / 窄屏面板适配
+   生成文件（skill.css）里只有版式本身，编辑器的东西都放这里 */
+.cv-skill [data-sk]{cursor:move}
+body.sk-dragging, body.sk-dragging *{cursor:grabbing !important;user-select:none}
+.sk-guide{position:fixed;z-index:9998;pointer-events:none;display:none;
+  background:linear-gradient(90deg,#ff3d81,#ff3d81)}
+.sk-guide-v{width:1px;top:0;height:100vh}
+.sk-guide-h{height:1px;left:0;width:100vw}
+
+/* 顶部工具条在窄窗口不要乱换行 */
+.stage-bar{flex-wrap:nowrap;overflow:hidden}
+.stage-bar .pill,.stage-bar .input,.stage-bar span,.stage-bar button{flex:0 0 auto;white-space:nowrap}
+.stage-bar .hint{flex:1 1 auto;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+@media (max-width:1320px){
+  .stage-bar .hint{display:none}
+  .panel.left{width:250px}
+  .panel.right{width:272px}
+}
+@media (max-width:1080px){
+  .panel.left{width:230px}
+  .panel.right{width:250px}
+  .stage-bar .pill.live{display:none}
+}
+
+/* skills 面板里的对齐按钮 */
+.sk-align{display:grid;grid-template-columns:repeat(3,1fr);gap:4px}
+.sk-align .btn{padding:0;height:26px;font-size:11px;justify-content:center}
+/* 底纹缩略图 */
+.sk-bgs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
+.sk-bg{height:30px;border-radius:5px;border:1px solid var(--border);background-size:cover;background-position:center;cursor:pointer;padding:0}
+.sk-bg.on{outline:2px solid var(--accent,#2f6bff);outline-offset:1px}
+/* 图标槽位 */
+.sk-slots{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
+.sk-slot{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:#fff center/62% no-repeat;cursor:pointer;padding:0;overflow:hidden}
+.sk-slot img{width:62%;height:62%;object-fit:contain;display:block;margin:19% auto}
+.sk-slot.on{outline:2px solid var(--accent,#2f6bff);outline-offset:1px}
+.sk-slot-add{font-size:16px;line-height:1;color:#7a879b;background:#f6f8fb}
+/* 专注画布：格栅列宽也要收（.app 用的是 grid 三列固定宽） */
+body.focus-canvas .app{grid-template-columns:0 1fr 0}
+body.focus-canvas .panel{display:none}

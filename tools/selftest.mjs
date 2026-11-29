@@ -72,14 +72,18 @@ await step('属性面板生成控件', async () => {
 });
 
 await step('拖拽移动', async () => {
-  const before = await page.evaluate('App.selLayer().x');
+  await sleep(420);            /* 避开「点两下=双击改字」的时间窗 */
+  const before = await page.evaluate('App.selLayer() ? App.selLayer().x : null');
+  if (before == null) throw new Error('拖拽前没有选中层');
   const bb = await (await page.$('#cover .cv-text')).boundingBox();
-  await page.mouse.move(bb.x + 40, bb.y + 12);
+  const gy = bb.y + bb.height / 2;          /* 文本框只有十几像素高，别贴着边点 */
+  await page.mouse.move(bb.x + 40, gy);
   await page.mouse.down();
-  await page.mouse.move(bb.x + 150, bb.y + 62, { steps: 10 });
+  await page.mouse.move(bb.x + 150, gy + 50, { steps: 10 });
   await page.mouse.up();
   await sleep(300);
-  const after = await page.evaluate('App.selLayer().x');
+  const after = await page.evaluate('App.selLayer() ? App.selLayer().x : null');
+  if (after == null) throw new Error('拖拽后丢了选中');
   if (Math.abs(after - before) < 20) throw new Error(before + '->' + after);
 });
 

@@ -222,7 +222,7 @@
     opts = opts || {};
     var content = opts.content || App.content();
     var keep = App.doc.layers.filter(function (l) { return l.type === 'image' && l.role === 'bg'; });
-    var doc = CV.compose(opts.style || App.doc.style, opts.layout || App.doc.layout, content, opts.ratio || App.doc.ratio);
+    var doc = CV.compose(opts.style || App.doc.style, opts.layout || App.doc.layout, content, opts.ratio || App.doc.ratio, App.doc);
     if (keep.length) doc.layers = keep.concat(doc.layers);
     doc.id = App.doc.id;
     doc.brand = App.doc.brand;   /* 保留采样到的品牌色 */
@@ -312,6 +312,7 @@
     bindStage(out.root);
     App.fitZoom();
     drawSel();
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc) && window.Panels && Panels.syncContent) Panels.syncContent();
     if (App.syncBrand) requestAnimationFrame(function () { App.syncBrand(); });
     (function () {
       var bs = document.getElementById('brandSub');
@@ -370,11 +371,15 @@
     };
   })();
 
-  App.fitZoom = function () {
+  /* 缩放：以某个屏幕点为锚（默认画布中心保持不动） */
+  App.applyZoom = function (z, clientX, clientY) {
     var wrap = $('#stageScroll'), box = $('#stageBox');
-    var aw = wrap.clientWidth - 60, ah = wrap.clientHeight - 60;
-    var z = Math.min(aw / App.doc.w, ah / App.doc.h, 1);
-    z = Math.max(0.12, Math.round(z * 1000) / 1000);
+    var coverEl = $('#cover');
+    z = Math.max(0.1, Math.min(4, z));
+    var old = App.zoom || 1;
+    var oldRect = coverEl ? coverEl.getBoundingClientRect() : null;
+    var docX = oldRect ? (clientX - oldRect.left) / old : null;
+    var docY = oldRect ? (clientY - oldRect.top) / old : null;
     App.zoom = z;
     box.style.width = Math.round(App.doc.w * z) + 'px';
     box.style.height = Math.round(App.doc.h * z) + 'px';
@@ -390,6 +395,21 @@
     selL.style.top = '0';
     var zp = $('#zoomLabel');
     if (zp) zp.textContent = Math.round(z * 100) + '%';
+    if (docX != null) {
+      var nr = cover.getBoundingClientRect();
+      var wr = wrap.getBoundingClientRect();
+      wrap.scrollLeft += (nr.left - wr.left) + docX * z - (clientX - wr.left);
+      wrap.scrollTop += (nr.top - wr.top) + docY * z - (clientY - wr.top);
+    }
+  };
+
+  App.fitZoom = function () {
+    var wrap = $('#stageScroll');
+    var aw = wrap.clientWidth - 60, ah = wrap.clientHeight - 60;
+    var z = Math.min(aw / App.doc.w, ah / App.doc.h, 1);
+    z = Math.max(0.12, Math.round(z * 1000) / 1000);
+    var wr = wrap.getBoundingClientRect();
+    App.applyZoom(z, wr.left + wrap.clientWidth / 2, wr.top + wrap.clientHeight / 2);
   };
 
   App.multi = [];
@@ -639,7 +659,7 @@
       if (App.editing) return;
       /* 自己判定双击：同一个文字图层 350ms 内点两下 → 直接进入编辑 */
       var now = Date.now();
-      if (l.type === 'text' && App.__lastClick && App.__lastClick.id === l.id && now - App.__lastClick.t < 500) {
+      if (l.type === 'text' && App.__lastClick && App.__lastClick.id === l.id && now - App.__lastClick.t < 320) {
         App.__lastClick = null;
         startEdit(el, l);
         return;
@@ -1607,17 +1627,63 @@
     setTimeout(function () { URL.revokeObjectURL(a.href); }, 2000);
     App.toast('已导出 JSON');
   };
+  /* skills 的数据集（review-*.json）：一个数组，一条一张封面 */
+  App.setSkillItems = function (items, pick) {
+    items = (items || []).filter(function (it) { return it && (it.layout || it.titleLines); });
+    if (!items.length) return false;
+    App.skillItems = items;
+    App.loadSkillItem(pick || 0);
+    if (window.Panels) { Panels.syncContent(); Panels.syncStyles(); }
+    return true;
+  };
+  App.loadSkillItem = function (i) {
+    var items = App.skillItems || [];
+    var it = items[i];
+    if (!it) return;
+    App.skillItemIndex = i;
+    App.sel = null;
+    CV.skolSel.key = null;
+    App.setDoc(CV.skillDocFromItem(it, (it.layout === 'swiss') ? 'swiss2' : 'press'));
+    App.toast('已载入 skills 条目 ' + (it.id || ('#' + i)) + '（' + (i + 1) + '/' + items.length + '）', 'ok');
+    if (window.Panels) Panels.syncContent();
+  };
+
   App.importJson = function (file) {
     var fr = new FileReader();
     fr.onload = function () {
       try {
         var d = JSON.parse(fr.result);
+        if (Array.isArray(d)) {
+          if (App.setSkillItems(d, 0)) App.toast('已载入 skills 数据集 ' + d.length + ' 条', 'ok');
+          else App.toast('这份 JSON 里没有封面条目', 'err');
+          return;
+        }
+        if (d && d.items && Array.isArray(d.items)) {
+          if (App.setSkillItems(d.items, 0)) App.toast('已载入 skills 数据集 ' + d.items.length + ' 条', 'ok');
+          return;
+        }
         if (!d.layers) throw new Error('不是有效的封面 JSON');
+        App.skillItems = null;
         App.sel = null; App.setDoc(d);
         App.toast('已载入 ' + (file.name || 'JSON'), 'ok');
       } catch (err) { App.toast('载入失败：' + err.message, 'err'); }
     };
     fr.readAsText(file);
+  };
+
+  /* 保存 JSON：skills 数据集在场时，导出成能直接喂 scripts/render.mjs 的形状 */
+  App.exportSkillsJson = function (all) {
+    var items = all && App.skillItems && App.skillItems.length
+      ? App.skillItems.slice()
+      : [CV.skillItemOf(App.doc)];
+    if (App.skillItems && App.skillItems.length) items[App.skillItemIndex || 0] = CV.skillItemOf(App.doc);
+    var blob = new Blob([JSON.stringify(items, null, 2)], { type: 'application/json' });
+    var a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = 'skills-covers-' + Date.now() + '.json';
+    a.click();
+    setTimeout(function () { URL.revokeObjectURL(a.href); }, 4000);
+    App.toast('已导出 skills JSON（' + items.length + ' 条，可直接喂 render.mjs）', 'ok');
   };
 
   /* ---------------- toast ---------------- */
@@ -1643,6 +1709,10 @@
     var mod = e.ctrlKey || e.metaKey;
     if (mod && e.key.toLowerCase() === 'z') { e.preventDefault(); e.shiftKey ? App.redo() : App.undo(); return; }
     if (mod && e.key.toLowerCase() === 'y') { e.preventDefault(); App.redo(); return; }
+    if (mod && e.key === '0') { e.preventDefault(); App.fitZoom(); App.drawSel(); return; }
+    if (mod && e.key === '1') { e.preventDefault(); var w0 = $('#stageScroll').getBoundingClientRect();
+      App.applyZoom(1, w0.left + $('#stageScroll').clientWidth / 2, w0.top + $('#stageScroll').clientHeight / 2);
+      App.drawSel(); return; }
     if (mod && e.key.toLowerCase() === 's') { e.preventDefault(); App.exportPng(); return; }
     if (mod && e.key.toLowerCase() === 'd') { e.preventDefault(); App.duplicate(); return; }
     if (mod && e.key.toLowerCase() === 'a') { e.preventDefault(); App.selectAll(); return; }
@@ -1708,7 +1778,7 @@
   App.boot = function () {
     stampBuild();
     var doc = App.loadLocal();
-    if (!doc || !doc.layers) doc = CV.compose('press', 'hero', CV.defaultContent(), '169');
+    if (!doc || !doc.layers) doc = CV.skillDocFromItem(CV.SK_SAMPLE);
     if (!doc.ratio) doc.ratio = 'land';
     /* 版式升级：老存档按当前预设自动重排，避免看到过期布局 */
     var prevPv = doc.pv;
@@ -1730,6 +1800,30 @@
     App.toast('就绪 · 左侧拖图标进画布，双击文字直接改', 'ok');
   };
   window.addEventListener('DOMContentLoaded', function () {
+    /* 缩放按钮 + 专注模式（收起两侧面板，把画布放到最大） */
+    function zoomStep(f) {
+      var wrap = $('#stageScroll'), wr = wrap.getBoundingClientRect();
+      App.applyZoom((App.zoom || 1) * f, wr.left + wrap.clientWidth / 2, wr.top + wrap.clientHeight / 2);
+      App.drawSel();
+    }
+    var zin = $('#btnZoomIn'), zout = $('#btnZoomOut'), fbtn = $('#btnFocus');
+    if (zin) zin.addEventListener('click', function () { zoomStep(1.25); });
+    if (zout) zout.addEventListener('click', function () { zoomStep(1 / 1.25); });
+    if (fbtn) fbtn.addEventListener('click', function () {
+      var on = document.body.classList.toggle('focus-canvas');
+      fbtn.classList.toggle('on', on);
+      requestAnimationFrame(function () {
+        requestAnimationFrame(function () { App.fitZoom(); App.drawSel(); });
+      });
+    });
+
+    /* 触控板/滚轮缩放：Ctrl 或 ⌘ + 滚轮，锚在指针处 */
+    var sc = $('#stageScroll');
+    if (sc) sc.addEventListener('wheel', function (e) {
+      if (!(e.ctrlKey || e.metaKey)) return;
+      e.preventDefault();
+      App.applyZoom((App.zoom || 1) * (e.deltaY < 0 ? 1.1 : 1 / 1.1), e.clientX, e.clientY);
+    }, { passive: false });
     if (window.Panels) Panels.init(App);
     App.boot();
     if (window.Panels) Panels.afterBoot();

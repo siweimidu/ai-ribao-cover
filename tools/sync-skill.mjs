@@ -89,23 +89,39 @@ function copyAll(from, to, filter) {
   return n;
 }
 const nBg = copyAll(path.join(SKILL, 'assets', 'backgrounds'), path.join(ROOT, 'assets', 'backgrounds'), (f) => /\.png$/i.test(f));
+/* skills 的样例数据也带过来：站点要能直接吃 review-*.json */
+const nData = copyAll(path.join(SKILL, 'content'), path.join(ROOT, 'assets', 'skills'), (f) => /\.json$/i.test(f));
 const nFont = copyAll(path.join(SKILL, 'assets', 'fonts'), path.join(ROOT, 'assets', 'font'),
   (f) => /^(MiSans-(Bold|Medium|Heavy)|Inkfree)\.(ttf|otf)$/i.test(f));
 
-/* 图标：站点已有同一套，只校验数量 */
-const countPng = (d) => {
-  let n = 0;
-  const walk = (p) => { for (const e of fs.readdirSync(p, { withFileTypes: true })) {
-    const q = path.join(p, e.name);
-    if (e.isDirectory()) walk(q); else if (/\.png$/i.test(e.name)) n++;
-  } };
-  walk(d); return n;
-};
-const skIcons = countPng(path.join(SKILL, 'assets', 'icons'));
-const siteIcons = countPng(path.join(ROOT, 'assets', 'icons'));
+/* 图标：整套搬过来（只补缺失/大小不同的，不重写已有文件） */
+function syncIcons(from, to) {
+  let copied = 0, total = 0;
+  const walk = (rel) => {
+    for (const e of fs.readdirSync(path.join(from, rel), { withFileTypes: true })) {
+      const r = rel ? rel + '/' + e.name : e.name;
+      if (e.isDirectory()) { walk(r); continue; }
+      if (!/\.png$/i.test(e.name)) continue;
+      total++;
+      const dst = path.join(to, r);
+      const src = path.join(from, r);
+      let same = false;
+      try { same = fs.statSync(dst).size === fs.statSync(src).size; } catch (e) { }
+      if (same) continue;
+      fs.mkdirSync(path.dirname(dst), { recursive: true });
+      fs.copyFileSync(src, dst);
+      copied++;
+    }
+  };
+  walk('');
+  return { copied, total };
+}
+const ic = syncIcons(path.join(SKILL, 'assets', 'icons'), path.join(ROOT, 'assets', 'icons'));
+const skIcons = ic.total;
+const siteIcons = ic.total;
 
 console.log('[sync-skill] css ' + css.length + 'B  render ' + renderJs.length + 'B  spec ' +
   Object.keys(spec.ICON_COLORS).length + ' 色 + ' + Object.keys(spec.ICON_PATTERNS).length + ' 阵型 + ' +
   Object.keys(spec.RATIO_SIZES).length + ' 画幅');
-console.log('[sync-skill] 底纹 ' + nBg + ' 张，字体 ' + nFont + ' 个');
-console.log('[sync-skill] 图标 skills=' + skIcons + ' site=' + siteIcons + (skIcons === siteIcons ? ' ✓' : ' ✗ 不一致'));
+console.log('[sync-skill] 底纹 ' + nBg + ' 张，字体 ' + nFont + ' 个，skills 数据 ' + nData + ' 份');
+console.log('[sync-skill] 图标 ' + skIcons + ' 张，本次补拷 ' + ic.copied + ' 张');

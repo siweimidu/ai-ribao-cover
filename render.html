@@ -27,6 +27,9 @@
     doc = await r.json();
   } else if (window.__DOC__) {
     doc = window.__DOC__;
+  } else if (window.__SKILL_ITEM) {
+    /* 直接喂 skills 的一条 item（review-*.json 里的对象），由站点自己映射成文档 */
+    doc = CV.skillDocFromItem(window.__SKILL_ITEM);
   }
   if (!doc) { document.body.textContent = 'no doc'; return; }
   var host = document.getElementById('stage');

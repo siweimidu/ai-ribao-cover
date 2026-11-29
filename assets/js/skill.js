@@ -66,6 +66,28 @@
     return ({ square: '11', land: '169', tall: '916', wide: '169' })[id] || '169';
   };
 
+  /* ---------- 日期 / 期号（照 skills 的规则：2026-10-01 为第 1 期，每过一天 +1） ---------- */
+  var ISSUE_ONE = new Date('2026-10-01T00:00:00+08:00').getTime();
+  CV.todayStr = function () {
+    try {
+      return new Intl.DateTimeFormat('en-CA', { timeZone: 'Asia/Shanghai', year: 'numeric', month: '2-digit', day: '2-digit' }).format(new Date());
+    } catch (e) { return new Date().toISOString().slice(0, 10); }
+  };
+  CV.issueFor = function (dateStr) {
+    var t = new Date(String(dateStr) + 'T00:00:00+08:00').getTime();
+    if (isNaN(t)) return 1;
+    return Math.floor((t - ISSUE_ONE) / 86400000) + 1;
+  };
+  CV.resolveIssue = function (sk) {
+    var v = sk && sk.issue;
+    if (v === undefined || v === null || v === '') return '第' + CV.issueFor(sk && sk.date) + '期';
+    var s = String(v);
+    return s.charAt(0) === '第' ? s : '第' + s + '期';
+  };
+  CV.skillHeader = function (sk) {
+    return (sk && sk.header) ? sk.header : ('AI日报 | ' + CV.resolveIssue(sk));
+  };
+
   /* ---------- 数据 ---------- */
   CV.skillDefaults = function (layout) {
     layout = layout || 'press';
@@ -74,29 +96,61 @@
       title: 'GLM5.3\n灰度推送',
       brand: '智谱 AI', product: 'GLM5.3',
       kicker: 'AI 日报 · 新鲜事第一时间',
-      date: '2026-11-20', issue: 561, header: '',
+      date: '', issue: '', header: '',
       icon: '智谱 AI/智谱 AI/symbol-color',
+      heroIcon: '',
       icons: [
         'OpenAI/OpenAI/symbol-color', 'Anthropic/Claude/symbol-color', 'Google/Gemini/symbol-color',
-        'DeepSeek/DeepSeek/symbol-color', '月之暗面/Kimi/symbol-color', '智谱 AI/智谱 AI/symbol-color',
+        'DeepSeek/DeepSeek/symbol-color', '月之暗面/Kimi/symbol-color',
         'MiniMax/MiniMax/symbol-color', '阿里通义/Qwen/appicon', 'xAI/Grok/symbol-color'
       ],
-      iconCount: 9,
+      iconCount: '',
       bg: DEFAULT_BG[layout] || '17-skeuomorphism',
       tone: '', gradientTone: '', off: {}
     };
   };
 
-  CV.composeSkill = function (style, content, ratio) {
+  var CARRY = ['title', 'brand', 'product', 'kicker', 'date', 'issue', 'header', 'icon', 'heroIcon',
+    'tone', 'gradientTone', 'bg', '__bgData', 'icons', 'iconCount', 'off', 'id'];
+  /* 每种版式有哪些可位移的块：换版式时把不存在的清掉，免得残留一份看不见的偏移 */
+  CV.SK_KEYS_OF = {
+    press: ['masthead', 'date', 'hero', 'title'],
+    swiss: ['masthead', 'date', 'icons', 'brand', 'product', 'rule', 'kicker']
+  };
+
+  CV.composeSkill = function (style, content, ratio, prev) {
     style = style || {};
     content = content || (CV.defaultContent ? CV.defaultContent() : {});
     var layout = style.sk || style.layout || 'press';
     var sk = CV.skillDefaults(layout);
     sk.ratio = CV.skillRatioOf(ratio);
+    /* 已经在 skills 文档里换版式：原样带过去，只换 layout —— 文案和底纹都不丢 */
+    if (prev && prev.engine === 'skill' && prev.skill) {
+      CARRY.forEach(function (k) {
+        if (prev.skill[k] !== undefined && prev.skill[k] !== null) sk[k] = prev.skill[k];
+      });
+      sk.layout = layout;
+      sk.ratio = CV.skillRatioOf(ratio);
+      var keep = CV.SK_KEYS_OF[layout] || [];
+      var off2 = {};
+      Object.keys(sk.off || {}).forEach(function (k) {
+        var v = sk.off[k];
+        if (keep.indexOf(k) < 0) return;
+        if (v && (v.x || v.y)) off2[k] = v;
+      });
+      sk.off = off2;
+      var RTp = CV.ratioOf ? CV.ratioOf(CV.skillSiteRatio(sk.ratio)) : { id: 'square', w: 1080, h: 1080 };
+      return {
+        v: CV.VERSION, pv: CV.PRESET_VERSION, w: RTp.w, h: RTp.h, ratio: RTp.id, engine: 'skill',
+        style: style.id || (layout === 'press' ? 'press' : 'swiss2'), layout: layout,
+        bg: layout === 'press' ? '#efe9dc' : '#ffffff',
+        tokens: {}, rgb: 20, content: content, layers: [], skill: sk
+      };
+    }
     if (content.title) sk.title = content.title;
     if (content.kicker) sk.kicker = content.kicker;
 
-    if (content.date) sk.date = String(content.date).replace(/[.\/]/g, '-');
+    sk.date = content.date ? String(content.date).replace(/[.\/]/g, '-') : CV.todayStr();
     if (content.icon) sk.icon = CV.toSkillIcon(content.icon);
     if (content.series) {
       var b = String(content.series).split('·').pop().trim();
@@ -117,30 +171,93 @@
   };
 
   /* skills 契约数据 */
+  /* 严格按 skills 的 data 契约输出：icons 是「主图标之外」的图标，iconCount 只有显式设置才给 */
   CV.skillData = function (doc) {
     var sk = doc.skill || (doc.skill = CV.skillDefaults());
-    var icons = (sk.icons || []).slice(0, Math.max(1, Math.min(9, sk.iconCount || (sk.icons || []).length || 9)));
     var lines = String(sk.title || '').split('\n').map(function (s) { return s.trim(); }).filter(Boolean);
-    return {
+    var d = {
       ratio: sk.ratio || doc.ratio,
       layout: sk.layout || 'press',
       bg: sk.bg || DEFAULT_BG[sk.layout || 'press'],
       __bgData: sk.__bgData,
       icon: sk.icon,
-      icons: icons,
-      iconCount: icons.length,
-      heroIcon: sk.heroIcon,
+      icons: (sk.icons || []).filter(Boolean).slice(0, 8),
+      heroIcon: sk.heroIcon || undefined,
       tone: sk.tone || '',
       gradientTone: sk.gradientTone || '',
-      date: sk.date,
-      issue: sk.issue,
-      header: sk.header || ('AI日报 | 第 ' + (sk.issue || 1) + ' 期'),
+      date: sk.date || CV.todayStr(),
+      issue: CV.resolveIssue(sk),
+      header: CV.skillHeader(sk),
       title: lines.join('\n'),
       titleLines: lines,
       brand: sk.brand,
       product: sk.product || lines[lines.length - 1] || '',
       kicker: sk.kicker
     };
+    if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) d.iconCount = Number(sk.iconCount);
+    return d;
+  };
+
+  /* ---------- 直接用 skills 的 item（review-*.json 里的一条）造文档 ---------- */
+  CV.skillSiteRatio = function (ratio) {
+    return ({ '11': 'square', '169': '169', '916': '916', '43': '43', '34': '34', '1610': '1610', '67': '67' })[ratio] || 'square';
+  };
+  CV.skillDocFromItem = function (item, styleId) {
+    item = item || {};
+    var layout = item.layout === 'swiss' ? 'swiss' : 'press';
+    var ratio = item.ratio || '11';
+    var sk = CV.skillDefaults(layout);
+    sk.ratio = ratio;
+    sk.title = (item.titleLines && item.titleLines.length)
+      ? item.titleLines.join('\n')
+      : String(item.title || '').split('\n').join('\n');
+    sk.brand = item.brand || '';
+    sk.product = item.product || '';
+    sk.kicker = item.kicker || '';
+    sk.date = item.date || CV.todayStr();
+    sk.issue = (item.issue === undefined || item.issue === null) ? '' : item.issue;
+    sk.header = item.header || '';
+    if (item.icon) sk.icon = item.icon;
+    sk.heroIcon = item.heroIcon || '';
+    sk.icons = (item.icons || []).slice(0, 8);
+    sk.iconCount = (item.iconCount === undefined || item.iconCount === null) ? '' : item.iconCount;
+    sk.bg = item.bg || DEFAULT_BG[layout];
+    sk.__bgData = item.bgImage || item.backgroundImage || '';
+    sk.tone = item.tone || '';
+    sk.gradientTone = item.gradientTone || '';
+    sk.id = item.id || '';
+    var RT = CV.ratioOf ? CV.ratioOf(CV.skillSiteRatio(ratio)) : { id: 'square', w: 1080, h: 1080 };
+    return {
+      v: CV.VERSION, pv: CV.PRESET_VERSION, w: RT.w, h: RT.h, ratio: RT.id, engine: 'skill',
+      style: styleId || (layout === 'press' ? 'press' : 'swiss2'), layout: layout,
+      bg: layout === 'press' ? '#efe9dc' : '#ffffff',
+      tokens: {}, rgb: 20, content: {}, layers: [], skill: sk
+    };
+  };
+  /* 反向：把当前文档导出成 skills 的 item（能直接喂 scripts/render.mjs） */
+  CV.skillItemOf = function (doc) {
+    var sk = (doc && doc.skill) || {};
+    var lines = String(sk.title || '').split('\n').filter(function (s) { return s.trim(); });
+    var it = {
+      id: sk.id || 'cover', layout: sk.layout || 'press', ratio: sk.ratio || '11',
+      bg: sk.bg, titleLines: lines, icon: sk.icon, brand: sk.brand, product: sk.product,
+      tone: sk.tone, kicker: sk.kicker
+    };
+    if (sk.heroIcon) it.heroIcon = sk.heroIcon;
+    if (sk.icons && sk.icons.length) it.icons = sk.icons.slice();
+    if (sk.iconCount !== '' && sk.iconCount !== undefined) it.iconCount = Number(sk.iconCount);
+    if (sk.date) it.date = sk.date;
+    if (sk.issue !== '' && sk.issue !== undefined) it.issue = sk.issue;
+    if (sk.header) it.header = sk.header;
+    return it;
+  };
+
+  /* 默认文档 = skills 的 review-11 第 1 条（打开就是真源出的那张） */
+  CV.SK_SAMPLE = {
+    id: 'press-06-openai', layout: 'press', bg: '06-artnouveau', ratio: '11',
+    titleLines: ['OpenAI 发布', 'GPT-6.1 Terra'],
+    icon: 'OpenAI/OpenAI/symbol-color', brand: 'OpenAI', product: 'GPT-6.1 Terra',
+    tone: '#10a37f', kicker: 'AI 日报 · 新模型进入新阶段'
   };
 
   /* ---------- 渲染 ---------- */
@@ -236,6 +353,106 @@
     }
   };
 
+  /* ---------- 吸附参考线 ---------- */
+  var GV = null, GH = null;
+  function guides() {
+    if (!GV) {
+      GV = document.createElement('div'); GV.className = 'sk-guide sk-guide-v';
+      GH = document.createElement('div'); GH.className = 'sk-guide sk-guide-h';
+      document.body.appendChild(GV); document.body.appendChild(GH);
+    }
+    return { v: GV, h: GH };
+  }
+  function showGuide(axis, at) {
+    var g = guides();
+    var el = axis === 'x' ? g.v : g.h;
+    if (at == null) { el.style.display = 'none'; return; }
+    el.style.display = 'block';
+    if (axis === 'x') { el.style.left = Math.round(at) + 'px'; el.style.top = '0px'; el.style.height = '100vh'; }
+    else { el.style.top = Math.round(at) + 'px'; el.style.left = '0px'; el.style.width = '100vw'; }
+  }
+  CV.skHideGuides = function () { showGuide('x', null); showGuide('y', null); };
+
+  function stageBox() {
+    var st = STAGE, r = st.getBoundingClientRect();
+    return { r: r, s: r.width / (st.offsetWidth || 1), w: st.offsetWidth, h: st.offsetHeight };
+  }
+
+  /* 元素「没被 translate 时」在 stage 里的 native 盒子：SVG 没有 offsetLeft/Width，统一从计算样式 + rect 反推 */
+  function nativeBox(el) {
+    var S = stageBox(), s = S.s || 1;
+    var cs = getComputedStyle(el);
+    var l = parseFloat(cs.left), t = parseFloat(cs.top);
+    var r = el.getBoundingClientRect();
+    var tf = el.style.translate || '';
+    if (isNaN(l)) l = 0;
+    if (isNaN(t)) t = 0;
+    return { l: l, t: t, w: r.width / s, h: r.height / s, S: S, s: s, tf: tf };
+  }
+  CV.skNativeBox = nativeBox;
+
+  /* 把「暂定 native 偏移」算成吸附后的偏移，并给出该画的参考线 */
+  CV.skSnap = function (key, ox, oy, thr) {
+    var el = CV.skillEl(key);
+    if (!el) return { x: ox, y: oy, gx: null, gy: null };
+    var nb = nativeBox(el), S = nb.S, s = nb.s || 1;
+    var baseL = S.r.left + nb.l * s;
+    var baseT = S.r.top + nb.t * s;
+    var w = nb.w * s, h = nb.h * s;
+    var L = baseL + ox * s, T = baseT + oy * s, R = L + w, B = T + h;
+    var C = (L + R) / 2, M = (T + B) / 2;
+
+    var xs = [S.r.left, S.r.left + S.r.width / 2, S.r.right];
+    var ys = [S.r.top, S.r.top + S.r.height / 2, S.r.bottom];
+    for (var i = 0; i < KEY_OF.length; i++) {
+      var k2 = KEY_OF[i][1];
+      if (k2 === key) continue;
+      var e2 = CV.skillEl(k2);
+      if (!e2) continue;
+      var b = e2.getBoundingClientRect();
+      xs.push(b.left, b.left + b.width / 2, b.right);
+      ys.push(b.top, b.top + b.height / 2, b.bottom);
+    }
+
+    function best(anchors, targets, thr2) {
+      var bi = -1, bd = thr2, bAt = null, bSign = 0;
+      for (var a = 0; a < anchors.length; a++) {
+        for (var t = 0; t < targets.length; t++) {
+          var d = targets[t] - anchors[a];
+          if (Math.abs(d) < Math.abs(bd)) { bd = d; bi = t; bAt = targets[t]; bSign = d; }
+        }
+      }
+      return bAt == null ? { d: 0, at: null } : { d: bSign, at: bAt };
+    }
+    var bx = best([L, C, R], xs, thr);
+    var by = best([T, M, B], ys, thr);
+    return { x: ox + bx.d / s, y: oy + by.d / s, gx: bx.at, gy: by.at };
+  };
+
+  /* 对齐命令：以画布为基准（native 单位） */
+  CV.skAlign = function (key, mode) {
+    var el = CV.skillEl(key);
+    var App = window.App;
+    if (!el || !App || !App.doc.skill) return;
+    var nb = nativeBox(el);
+    var W = STAGE.offsetWidth, H = STAGE.offsetHeight;
+    var l = nb.l, t = nb.t, w = nb.w, h = nb.h;
+    var off = (App.doc.skill.off = App.doc.skill.off || {});
+    var cur = off[key] || { x: 0, y: 0 };
+    var nx = cur.x, ny = cur.y;
+    if (mode === 'cx' || mode === 'cc') nx = Math.round((W - w) / 2 - l);
+    if (mode === 'cy' || mode === 'cc') ny = Math.round((H - h) / 2 - t);
+    if (mode === 'left') nx = -Math.round(l);
+    if (mode === 'right') nx = Math.round(W - w - l);
+    if (mode === 'top') ny = -Math.round(t);
+    if (mode === 'bottom') ny = Math.round(H - h - t);
+    off[key] = { x: nx, y: ny };
+    el.style.translate = nx + 'px ' + ny + 'px';
+    if (App.pushHist) App.pushHist();
+    if (App.drawSel) App.drawSel();
+    if (App.commit) App.commit();
+  };
+
   /* ---------- 拖拽 ---------- */
   var drag = null;
   var lastTap = { key: null, at: 0 };
@@ -264,8 +481,10 @@
         key: pick.key, el: pick.el, sx: e.clientX, sy: e.clientY,
         scale: scale > 0 ? scale : 1,
         base: (App.doc.skill.off && App.doc.skill.off[pick.key]) || { x: 0, y: 0 },
+        noSnap: !!e.shiftKey,
         now: null
       };
+      document.body.classList.add('sk-dragging');
       try { pick.el.setPointerCapture(e.pointerId); } catch (err) { }
     });
 
@@ -281,8 +500,13 @@
     if (!drag) return;
     var dx = (e.clientX - drag.sx) / drag.scale;
     var dy = (e.clientY - drag.sy) / drag.scale;
-    drag.now = { x: Math.round(drag.base.x + dx), y: Math.round(drag.base.y + dy) };
+    var raw = { x: drag.base.x + dx, y: drag.base.y + dy };
+    var snapOn = !e.altKey && !drag.noSnap;
+    var sn = snapOn ? CV.skSnap(drag.key, raw.x, raw.y, 6) : { x: raw.x, y: raw.y, gx: null, gy: null };
+    drag.now = { x: Math.round(sn.x * 2) / 2, y: Math.round(sn.y * 2) / 2 };
     drag.el.style.translate = drag.now.x + 'px ' + drag.now.y + 'px';
+    showGuide('x', sn.gx);
+    showGuide('y', sn.gy);
     var App = window.App;
     if (App && App.drawSel) App.drawSel();
   });
@@ -291,6 +515,8 @@
     if (!drag) return;
     var d = drag;
     drag = null;
+    document.body.classList.remove('sk-dragging');
+    CV.skHideGuides();
     var App = window.App;
     if (!d.now || !App || !App.doc || !App.doc.skill) return;
     App.doc.skill.off = App.doc.skill.off || {};

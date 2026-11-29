@@ -71,3 +71,37 @@ skills 包 (template.html)
 - 主图标来自 skills 的图标包（`公司/名称/变体`），站点图标库同一套 1461 张 PNG
 - skills 里 `.foot` 只有 CSS 没有元素，所以站点也不提供「底部行」字段
 - 出图仍走本地服务（`api/render`）；GitHub Pages 静态托管只作预览，出图请本地跑
+## 数据契约：直接吃 skills 的 review-*.json
+
+站点现在**不用转换**就能吃 skills 包里的数据集（`assets/skills/*.json` 是 sync 时复制过来的）：
+
+- 内容面板 →「载入 skills 数据集」→ review-11 的 10 条一次进来，用上方下拉切换
+- 也可以「导入 JSON」一个数组文件（或 `{items:[...]}`）
+- 字段按真源：`layout / ratio / bg / titleLines / icon / heroIcon / brand / product / tone / gradientTone / kicker / icons / iconCount / date / issue / header`
+- `date` 缺省 = 今天（Asia/Shanghai）；`issue` 缺省 = 按 2026-10-01 起算的期号，显示成 `第N期`；
+  `header` 缺省 = `AI日报 | 第N期`（与 skills 的 attachDefaults 完全一致）
+- `icons` 是**主图标之外**的图标，圆阵个数 = icons.length + 1（与真源一致）
+- 「导出 skills JSON」反向导出成 `scripts/render.mjs` 能直接吃的格式
+
+已验证：review-11 十条 → 站点出图 **10/10 与 skills 出图逐像素相同**
+（`node tools/t-review11.mjs`、`node tools/t-export-parity.mjs`）。
+
+## 编辑器：拖拽 / 居中 / 对齐
+
+- **位移模型**：每块一个 `doc.skill.off[key] = {x,y}`（skills 原生像素），换版式时自动丢掉该版式里不存在的块。
+- **拖拽**：半像素精度；吸附阈值 6 屏幕像素；按住 Shift 或 Alt 关吸附；拖动中显示洋红参考线；
+  拖一次只进一条历史；Esc 取消；失焦/切窗口自动收尾。
+- **吸附目标**：画布中线、画布边、其他块的四边与中线。
+- **对齐按钮**（属性面板「对齐画布」）：水平居中 / 贴左 / 贴右 / 垂直居中 / 贴顶 / 贴底。
+- **缩放**：适应窗口 · ± 按钮 · Ctrl/⌘+滚轮（锚在指针）· Ctrl+0 适应 · Ctrl+1 100%；
+  「专注」按钮收起两侧面板（画布从 49% 涨到 72%）。
+- **双击/连点改字**：浮层输入框正好压在块上，Enter/Ctrl+Enter 提交、Esc 取消；
+  改完会回填左侧内容面板（skills 文档以 `doc.skill` 为准）。
+
+## 图标与底纹
+
+- **底纹**：10 张缩略图直接点选。
+- **图标槽位**：`主图标` + `圆阵`（swiss）。点一个槽位 → 去左侧图标库单击 = 填进该槽；
+  「+」自动补一个没用过的品牌；右键槽位删掉它。
+- 站点图标树现在由 sync 逐张对齐 skills（之前少一张 `阿里通义/Qwen/symbol-color.png`，
+  正是它让 review-11 的 swiss 有几张差了 0.2%）。

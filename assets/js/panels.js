@@ -175,6 +175,48 @@
     gen.style.width = '100%'; gen.style.justifyContent = 'center';
     gen.addEventListener('click', function () { App.recompose(); App.toast('已按当前风格重排', 'ok'); });
     p.appendChild(rowField('重排', gen, '保留全部文案'));
+
+    /* skills 数据集：载入 / 切换 / 导出 */
+    var bar = el('div', 'skillbar');
+    var load = el('button', 'btn sm', '载入 skills 数据集');
+    load.type = 'button';
+    load.title = '读 assets/skills/review-11.json（skills 包里的样例）';
+    load.addEventListener('click', function () {
+      fetch('assets/skills/review-11.json').then(function (r) { return r.json(); }).then(function (d) {
+        if (App.setSkillItems(d, 0)) App.toast('已载入 review-11（' + d.length + ' 条）', 'ok');
+        else App.toast('数据里没有条目', 'err');
+      }).catch(function () { App.toast('读不到 assets/skills/review-11.json，先跑 tools/sync-skill.mjs', 'err'); });
+    });
+    bar.appendChild(load);
+    var exp = el('button', 'btn sm', '导出 skills JSON');
+    exp.type = 'button';
+    exp.title = '导出成 scripts/render.mjs 能直接吃的格式';
+    exp.addEventListener('click', function () { App.exportSkillsJson(true); });
+    bar.appendChild(exp);
+    p.appendChild(rowField('skills 数据', bar, 'review-*.json 可直接吃'));
+    p.appendChild(el('div', 'skillitems'));
+  }
+
+  function syncItems() {
+    var host = document.querySelector('#paneContent .skillitems');
+    if (!host) return;
+    host.innerHTML = '';
+    var items = App.skillItems;
+    if (!items || !items.length) {
+      host.appendChild(el('div', 'note', '当前是单张。点「载入 skills 数据集」可以一次吃 review-11.json 的 10 条。'));
+      return;
+    }
+    var sel = document.createElement('select');
+    sel.className = 'input';
+    items.forEach(function (it, i) {
+      var o = document.createElement('option');
+      o.value = String(i);
+      o.textContent = (i + 1) + '/' + items.length + ' · ' + (it.id || '') + ' · ' + ((it.titleLines || []).join(' / ') || '');
+      sel.appendChild(o);
+    });
+    sel.value = String(App.skillItemIndex || 0);
+    sel.addEventListener('change', function () { App.loadSkillItem(parseInt(sel.value, 10)); });
+    host.appendChild(rowField('skills 条目', sel, '切换即重排'));
   }
 
   var SK_ROLE = { title: 'title', kicker: 'kicker', date: 'date', series: 'brand' };
@@ -184,9 +226,11 @@
     var c = App.doc.content || {};
     document.querySelectorAll('#paneContent [data-k]').forEach(function (n) {
       var k = n.dataset.k;
+      if (n === document.activeElement) return;   /* 正在输入的框不要被回写打断 */
       var v = k === 'title' ? sk.title : k === 'kicker' ? sk.kicker : k === 'date' ? sk.date : c[k];
       if (v != null && n.value !== String(v)) n.value = String(v);
     });
+    syncItems();
     var ic = document.getElementById('btnPickIcon');
     if (ic) ic.textContent = '当前：' + (sk.icon ? String(sk.icon).split('/').slice(-2, -1)[0] : '未选择') + ' · 换一个';
   }
@@ -553,9 +597,21 @@
 
   function placeIcon(ref, mode) {
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
-      CV.skSet('icon', CV.toSkillIcon(ref), true);
-      App.apply(); App.commit();
-      App.toast('主图标：' + CV.iconLabel(ref), 'ok');
+      var path = CV.toSkillIcon(ref);
+      if (typeof App.iconSlot === 'number') {
+        var arr = App.doc.skill.icons = (App.doc.skill.icons || []).filter(Boolean);
+        if (App.iconSlot >= arr.length) { arr.push(path); App.iconSlot = arr.length - 1; }
+        else arr[App.iconSlot] = path;
+        App.doc.skill.iconCount = '';
+        App.apply(); App.commit();
+        App.toast('圆阵第 ' + (App.iconSlot + 2) + ' 位：' + CV.iconLabel(ref), 'ok');
+      } else {
+        App.doc.skill.icon = path;
+        App.doc.skill.heroIcon = '';        /* 用户选的图标要盖过 skills 数据里的 heroIcon */
+        App.apply(); App.commit();
+        App.toast('主图标：' + CV.iconLabel(ref), 'ok');
+      }
+      if (window.Panels) Panels.syncInspector();
       return;
     }
     if (mode === 'layer') {
@@ -1356,6 +1412,103 @@
 
   /* ---------- 检查器 ---------- */
   /* ---------- skills 版式（press / swiss）：字段直接对真源 ---------- */
+  /* ---------- 底纹缩略图 ---------- */
+  var BGS = ['17-skeuomorphism', '16-flat', '26-editorial', '25-nordic', '09-memphis',
+    '14-neumorphism', '28-mono', '29-grid', '06-artnouveau', '18-material'];
+  function bgSwatches(sk) {
+    var wrap = el('div', 'sk-bgs');
+    BGS.forEach(function (name) {
+      var b = el('button', 'sk-bg' + (sk.bg === name ? ' on' : ''));
+      b.type = 'button';
+      b.title = name;
+      b.style.backgroundImage = 'url(assets/backgrounds/' + name + '.png)';
+      b.addEventListener('click', function () {
+        CV.skSet('bg', name);
+        App.commit();
+        if (window.Panels) Panels.syncInspector();
+      });
+      wrap.appendChild(b);
+    });
+    return wrap;
+  }
+
+  /* ---------- 图标槽位（主图标 + 圆阵） ---------- */
+  function iconChip(path, label, active, onClick, onRemove) {
+    var b = el('button', 'sk-slot' + (active ? ' on' : ''));
+    b.type = 'button';
+    b.title = label + (onRemove ? '（右键删除）' : '');
+    var img = document.createElement('img');
+    img.src = CV.iconSrc(CV.fromSkillIcon(path));
+    img.alt = '';
+    b.appendChild(img);
+    b.addEventListener('click', onClick);
+    if (onRemove) b.addEventListener('contextmenu', function (e) { e.preventDefault(); onRemove(); });
+    return b;
+  }
+
+  function iconSlots(sk) {
+    var wrap = el('div', 'sk-slots');
+    /* 主图标 */
+    wrap.appendChild(iconChip(sk.icon, '主图标：' + String(sk.icon || ''), App.iconSlot === 'hero', function () {
+      App.iconSlot = 'hero'; Panels.syncInspector();
+      App.toast('已选中「主图标」，去左侧图标库点一个', '');
+    }));
+    if (sk.layout === 'swiss') {
+      (sk.icons || []).forEach(function (p, i) {
+        if (!p) return;
+        wrap.appendChild(iconChip(p, p, App.iconSlot === i, function () {
+          App.iconSlot = i; Panels.syncInspector();
+          App.toast('已选中圆阵第 ' + (i + 2) + ' 位，去左侧图标库点一个', '');
+        }, function () {
+          App.doc.skill.icons.splice(i, 1);
+          App.doc.skill.iconCount = '';
+          if (App.iconSlot === i) App.iconSlot = null;
+          App.apply(); App.commit(); Panels.syncInspector();
+        }));
+      });
+      var plus = el('button', 'sk-slot sk-slot-add');
+      plus.type = 'button';
+      plus.textContent = '+';
+      plus.title = '加一个圆阵图标（自动挑一个还没用过的）';
+      plus.addEventListener('click', function () {
+        var used = [App.doc.skill.icon].concat(App.doc.skill.icons || []);
+        var pool = ['OpenAI/OpenAI/symbol-color', 'Anthropic/Claude/symbol-color', 'Google/Gemini/symbol-color',
+          'DeepSeek/DeepSeek/symbol-color', '月之暗面/Kimi/symbol-color', 'MiniMax/MiniMax/symbol-color',
+          '智谱 AI/智谱 AI/symbol-color', 'xAI/Grok/symbol-color', '阿里通义/Qwen/appicon'];
+        var pick = null;
+        for (var i = 0; i < pool.length; i++) if (used.indexOf(pool[i]) < 0) { pick = pool[i]; break; }
+        if (!pick) { App.toast('圆阵最多 9 个', 'err'); return; }
+        App.doc.skill.icons = (App.doc.skill.icons || []).concat([pick]);
+        App.doc.skill.iconCount = '';
+        App.apply(); App.commit(); Panels.syncInspector();
+      });
+      wrap.appendChild(plus);
+    }
+    return wrap;
+  }
+
+  function alignBar() {
+    var wrap = el('div', 'sk-align');
+    [['cx', '水平居中'], ['left', '贴左'], ['right', '贴右'],
+     ['cy', '垂直居中'], ['top', '贴顶'], ['bottom', '贴底']].forEach(function (o) {
+      var b = el('button', 'btn sm', o[1]);
+      b.type = 'button';
+      b.addEventListener('click', function () {
+        var k = (CV.skolSel && CV.skolSel.key) || null;
+        if (!k) { App.toast('先在画布上点选一块，再对齐', ''); return; }
+        CV.skAlign(k, o[0]);
+        App.toast('已' + o[1], 'ok');
+      });
+      wrap.appendChild(b);
+    });
+    return wrap;
+  }
+
+  function effIconCount(sk) {
+    if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) return Math.max(1, Math.min(9, Number(sk.iconCount)));
+    return Math.max(1, Math.min(9, ((sk.icons || []).length) + 1));
+  }
+
   function skillPane() {
     var sk = App.doc.skill || {};
     var out = el('div');
@@ -1367,20 +1520,8 @@
     ta.addEventListener('input', function () { put('title', ta.value); });
     ta.addEventListener('change', function () { App.commit(); });
 
-    var BG = ['17-skeuomorphism', '16-flat', '26-editorial', '25-nordic', '09-memphis', '14-neumorphism', '28-mono', '29-grid', '06-artnouveau', '18-material'];
-    var bs = document.createElement('select');
-    bs.className = 'input';
-    BG.forEach(function (b) {
-      var o = document.createElement('option');
-      o.value = b; o.textContent = b;
-      if (b === sk.bg) o.selected = true;
-      bs.appendChild(o);
-    });
-    bs.addEventListener('change', function () { putHard('bg', bs.value); });
-
-    var icb = el('button', 'btn sm', '主图标：' + (sk.icon ? String(sk.icon).split('/').slice(-2, -1)[0] || sk.icon : '未选'));
-    icb.type = 'button';
-    icb.addEventListener('click', function () { App.toast('在左侧图标库里单击任意图标 = 换主图标', ''); });
+    var bs = bgSwatches(sk);
+    var icb = iconSlots(sk);
 
     var reset = el('button', 'btn sm', '把这张图所有手动位移复位');
     reset.type = 'button';
@@ -1395,13 +1536,18 @@
       rowField('品牌名', input(sk.brand, function (v) { put('brand', v); }), 'swiss 左侧大字'),
       rowField('产品名', input(sk.product, function (v) { put('product', v); }), 'swiss 品牌色第二行'),
       rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD'),
-      rowField('期号', num(sk.issue, function (v) { put('issue', v); }), '报头 AI日报 | 第 N 期'),
+      rowField('期号', num(sk.issue, function (v) { put('issue', v); }), '留空 = 按日期推算 · 现在 ' + CV.resolveIssue(sk)),
       rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
       rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
 
-      rowField('底纹', bs, '10 张信息底纹'),
-      rowField('图标数量', slider(sk.iconCount || 9, 1, 9, 1, function (v) { CV.skSet('iconCount', v); }, function (v) { return v + ' 个'; }), '圆阵用到的品牌数'),
-      rowField('主图标', icb, ''),
+      rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
+      (sk.layout === 'swiss'
+        ? rowField('图标数量', slider(effIconCount(sk), 1, 9, 1, function (v) { CV.skSet('iconCount', v); }, function (v) {
+            return v + ' 个（含主图标）';
+          }), '圆阵用到的品牌数')
+        : el('div')),
+      rowField(sk.layout === 'swiss' ? '图标（主 + 圆阵）' : '主图标', icb, '点槽位 → 去左侧图标库点一个'),
+      rowField('对齐画布', alignBar(), '先点一块再对齐'),
       reset
     ]));
 
