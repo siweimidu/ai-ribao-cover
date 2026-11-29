@@ -1,8 +1,8 @@
 /* 生成文件，勿手改：node tools/sync-skill.mjs 从 cover-studio skills 重新生成 */
-@font-face{font-family:'MiSans Heavy';src:url('../font/MiSans-Heavy.ttf') format('truetype');font-weight:900;}
-@font-face{font-family:'MiSans Bold';src:url('../font/MiSans-Bold.ttf') format('truetype');font-weight:700;}
-@font-face{font-family:'MiSans Medium';src:url('../font/MiSans-Medium.ttf') format('truetype');font-weight:500;}
-@font-face{font-family:'Inkfree';src:url('../font/Inkfree.ttf') format('truetype');}
+@font-face{font-family:'MiSans Heavy';src:url('../font/MiSans-Heavy.woff2') format('woff2'),url('../font/MiSans-Heavy.ttf') format('truetype');font-weight:900;}
+@font-face{font-family:'MiSans Bold';src:url('../font/MiSans-Bold.woff2') format('woff2'),url('../font/MiSans-Bold.ttf') format('truetype');font-weight:700;}
+@font-face{font-family:'MiSans Medium';src:url('../font/MiSans-Medium.woff2') format('woff2'),url('../font/MiSans-Medium.ttf') format('truetype');font-weight:500;}
+@font-face{font-family:'Inkfree';src:url('../font/Inkfree.woff2') format('woff2'),url('../font/Inkfree.ttf') format('truetype');}
 .cv-skill,.cv-skill *{box-sizing:border-box;}
 
 .cv-skill{position:relative;width:1920px;height:1080px;overflow:hidden;background:#efe9dc;

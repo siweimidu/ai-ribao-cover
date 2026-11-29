@@ -40,6 +40,11 @@ function scopeSelector(sel) {
 }
 
 let css = cssRaw.replace(/@font-face\{[^}]*\}/g, (m) => m.replace(/url\('\/assets\/fonts\//g, "url('../font/"));
+/* TTF 太大（8MB），线上经常拉不全：改成优先 WOFF2（无损、约一半），TTF 兜底 */
+css = css.replace(/src:url\('\.\.\/font\/([A-Za-z0-9_-]+)\.ttf'\) format\('truetype'\)/g,
+  (m, name) => fs.existsSync(path.join(ROOT, 'assets', 'font', name + '.woff2'))
+    ? "src:url('../font/" + name + ".woff2') format('woff2'),url('../font/" + name + ".ttf') format('truetype')"
+    : m);
 css = css.replace(/(^|\n)([^{}@\/]+)\{/g, (m, lead, sel) => {
   if (/^\s*$/.test(sel)) return m;
   return lead + scopeSelector(sel) + '{';
