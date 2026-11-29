@@ -153,3 +153,12 @@ press/swiss × 7 画幅 = **14 例逐像素 0 差异**；拖拽/选择/缩放链
 
 - 多选整体位移仍未做（skills 版式的块是版式算出来的，多选意义有限）
 - 出图仍只在本机服务可用（GitHub Pages 静态托管）
+## 第三轮补充：字体时序与线上
+
+- 现象：线上（GitHub Pages）比本地偏大 5% 左右，masthead 108 / title 142（本地 103 / 137）。
+- 根因：**首绘时 MiSans 还没到**，skills 的量字宽用的是回退字体，字号就整体偏了。
+- 处理：预加载三个 MiSans；出图页首绘前等字体（上限 8 秒）；`loadingdone` 后自动重排；
+  Google Fonts 外链改非阻塞；生成 CSS 里给 MiSans 挂 `CV-Heavy`/`CV-Noto` 同款兜底。
+- 部署后已确认线上资源与本机 **字节一致**（MiSans-Heavy.ttf SHA1 相同、skill.css 相同）。
+- 注意：本机到 GitHub Pages 的线路很不稳（出现过 ERR_CONNECTION_RESET / 导航 120s 超时），
+  线上逐像素复验要看网络脸色；本地复验（同一份代码）始终是 10/10 零差异。
