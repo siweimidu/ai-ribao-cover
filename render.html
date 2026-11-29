@@ -34,7 +34,11 @@
   if (!doc) { document.body.textContent = 'no doc'; return; }
   /* skills 文档：先等字体，再用真字体量一遍字号（否则会按回退字体排错） */
   if (doc.engine === 'skill' && CV.skEnsureFonts) {
-    await new Promise(function (res) { CV.skEnsureFonts(res); });
+    /* 等字体，但最多等 8 秒：网络慢也不要把出图卡死（站点会在 loadingdone 后自己重排） */
+    await Promise.race([
+      new Promise(function (res) { CV.skEnsureFonts(res); }),
+      new Promise(function (res) { setTimeout(res, 8000); })
+    ]);
   }
   var host = document.getElementById('stage');
   document.body.style.width = doc.w + 'px';

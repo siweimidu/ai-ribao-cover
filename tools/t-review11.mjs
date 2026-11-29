@@ -21,7 +21,8 @@ function attachDefaults(it) {
   return Object.assign({}, it, { date, issue, header: it.header || ('AI日报 | ' + issue) });
 }
 
-const items = JSON.parse(fs.readFileSync(path.join(SKILL, 'content', 'review-11.json'), 'utf8'));
+let items = JSON.parse(fs.readFileSync(path.join(SKILL, 'content', 'review-11.json'), 'utf8'));
+if (process.env.ONLY) { const want = process.env.ONLY.split(','); items = items.filter(x => want.some(w => x.id.indexOf(w) > -1)); }
 const SITE_BASE = process.env.SITE_BASE || null;      /* 传了就用线上站点，否则本地 */
 const A = await serve(SKILL), B = SITE_BASE ? { s: { close() { } }, port: 0 } : await serve('.');
 const siteUrl = (p) => (SITE_BASE ? SITE_BASE.replace(/\/$/, '') : 'http://127.0.0.1:' + B.port) + p;

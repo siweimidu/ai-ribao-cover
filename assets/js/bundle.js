@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-29T06:16:50.379Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-29T06:28:29.623Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -2871,6 +2871,16 @@ CV.SK = {
   CV.skFontsReady = function () { return fontsDone; };
   CV.skEnsureFonts = ensureFonts;
   ensureFonts();
+  /* 字体晚到：重排一次（编辑器重绘整屏，出图页直接重画那块 host） */
+  if (document.fonts && document.fonts.addEventListener) {
+    document.fonts.addEventListener('loadingdone', function () {
+      var App = window.App;
+      if (App && App.doc && App.doc.engine === 'skill' && App.apply) { App.apply(); return; }
+      if (lastHost && lastHost.isConnected && CV.__doc && CV.__doc.engine === 'skill') {
+        CV.renderSkill(CV.__doc, lastHost, lastOpts || {});
+      }
+    });
+  }
   var KEY_OF = [
     ['datebox', 'date'], ['masthead', 'masthead'], ['hero-icon', 'hero'],
     ['press-title', 'title'], ['icon-pattern', 'icons'],
@@ -3100,9 +3110,12 @@ CV.SK = {
   };
 
   /* ---------- 渲染 ---------- */
+  var lastHost = null, lastOpts = null;
+
   CV.renderSkill = function (doc, host, opts) {
     opts = opts || {};
     CV.__doc = doc;
+    lastHost = host; lastOpts = opts;
     host.innerHTML = '';
     var sk = doc.skill || (doc.skill = CV.skillDefaults());
     var R = CV.skRatioNative(sk.ratio || doc.ratio);
@@ -3456,7 +3469,7 @@ CV.SK = {
     if (!App || !App.doc.skill) return;
     if (field === 'iconCount') App.doc.skill.iconCount = Math.max(1, Math.min(9, Number(value) || 1));
     else App.doc.skill[field] = value;
-    if (App.apply) App.apply();
+    if (App.schedule) App.schedule(); else if (App.apply) App.apply();   /* 打字时按帧合并重排 */
     if (commit) App.commit();
   };
 })();
