@@ -119,3 +119,10 @@ skills 用 SVG `getBBox` **量字宽**来决定字号。字体没就绪时量出
 
 自查：`node tools/t-review11.mjs`（本地）、
 `$env:SITE_BASE='https://siweimidu.github.io/ai-ribao-cover'; node tools/t-review11.mjs`（线上）。
+### 线上复核结果（2026-11-30）
+
+- 换 WOFF2 之前：线上量出 masthead 108 / title 142（回退字体），与真源 107 / 137 不同。
+- 换 WOFF2 之后：线上 `document.fonts` 三个字重全部 `loaded`，量出 **masthead 107 / mastWidth 760 / title 137**，
+  从 GitHub Pages 截图与 skills 同日参考图 **逐像素 0 差异**（`tools/t-liveshot-diff.mjs`）。
+- 因此：线上直接用 `https://siweimidu.github.io/ai-ribao-cover/` 就是对的结果；
+  出图（PNG）仍需本地服务（`api/render`），线上只能预览与导出 JSON/HTML。
