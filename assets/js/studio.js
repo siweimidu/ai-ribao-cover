@@ -1754,6 +1754,10 @@
       App.editSel();
       return;
     }
+    if (skSel && (e.key === '[' || e.key === ']')) {
+      App.toast('skills 版式的字号由真源算，不能单独改', '');
+      return;
+    }
     if (l.type === 'text' && (e.key === '[' || e.key === ']')) {
       e.preventDefault();
       App.updateSel({ size: Math.max(10, l.size + (e.key === ']' ? 2 : -2)) });

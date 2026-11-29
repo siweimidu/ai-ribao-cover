@@ -143,10 +143,19 @@
     { k: 'foot', label: '底部信息', ph: '每日 18:00 更新' }
   ];
 
+  /* skills 版式只吃这几个真源字段，其余图层时代的字段别摆出来误导 */
+  var SK_FIELDS = ['title', 'kicker', 'date', 'series'];
+
   function buildContentPane() {
     var p = $('#paneContent');
     p.innerHTML = '';
-    FIELDS.forEach(function (f) {
+    var skMode = CV.isSkillDoc && CV.isSkillDoc(App.doc);
+    if (skMode) {
+      var tip = el('div', 'note');
+      tip.innerHTML = '<b>skills 版式</b>：这里改的是 skills 真源字段（主标题 / 副标行 / 日期 / 品牌），会直接重排。';
+      p.appendChild(tip);
+    }
+    FIELDS.filter(function (f) { return !skMode || SK_FIELDS.indexOf(f.k) > -1; }).forEach(function (f) {
       var node;
       if (f.area) {
         node = document.createElement('textarea');
