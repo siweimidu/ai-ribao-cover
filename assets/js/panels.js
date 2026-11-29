@@ -740,11 +740,39 @@
 
   /* ---------- 画布：纸纹 / 背景 ---------- */
   var paperRefs = {};
+  /* skills 文档的画布页：只留跟真源有关的（底纹 / 复位 / 说明） */
+  function buildSkillCanvasPane(p) {
+    var sk = App.doc.skill || {};
+    var tip = el('div', 'note');
+    tip.innerHTML = '<b>skills 版式</b>：底色、渐变、纸张纹理都由真源决定，这里只留信息底纹与复位。';
+    p.appendChild(tip);
+    p.appendChild(group('信息底纹（' + (sk.layout === 'press' ? 'press' : 'swiss') + '）', [bgSwatches(sk)]));
+    var resetAll = el('button', 'btn sm', '复位全部位移与缩放');
+    resetAll.type = 'button';
+    resetAll.addEventListener('click', function () {
+      App.doc.skill.off = {};
+      App.doc.skill.scale = {};
+      App.apply(); App.commit();
+      App.toast('已复位', 'ok');
+    });
+    p.appendChild(group('复位', [resetAll]));
+    var keys = el('div', 'note');
+    keys.innerHTML = '<b>快捷键</b>：拖块移动（Shift/Alt 关吸附）· 拖角缩放 · 双击改字 · 方向键微调 · Delete 复位该块 · Ctrl+0 适应 · Ctrl+1 100%';
+    p.appendChild(keys);
+  }
+
   function buildCanvasPane() {
     setTimeout(function () { bindRangeFills(document); }, 0);
     var p = $('#paneCanvas');
     if (!p) return;
     p.innerHTML = '';
+    /* 按文档类型分派：skills 文档只显示跟真源有关的东西 */
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
+      p.dataset.mode = 'skill';
+      buildSkillCanvasPane(p);
+      return;
+    }
+    p.dataset.mode = 'layer';
     var g1 = el('div', 'group');
     var h = el('div', 'group-h');
     h.appendChild(el('span', 'group-t', '纸纹'));
@@ -1066,6 +1094,9 @@
 
   function syncCanvas() {
     setTimeout(function () { bindRangeFills(document); }, 0);
+    var pane = $('#paneCanvas');
+    var want = (CV.isSkillDoc && CV.isSkillDoc(App.doc)) ? 'skill' : 'layer';
+    if (pane && pane.dataset.mode !== want) { buildCanvasPane(); return; }
     var d = App.doc;
     var sw = $('#paperSwitch');
     if (sw) sw.classList.toggle('on', !(d.paper && d.paper.on === false));
@@ -1499,6 +1530,50 @@
     return wrap;
   }
 
+  /* 数量：滑块 + − / + 三个入口 */
+  function iconCountCtl(sk) {
+    var wrap = el('div', 'sk-count');
+    var minus = el('button', 'btn sm', '−');
+    minus.type = 'button';
+    minus.title = '少一个';
+    minus.addEventListener('click', function () { CV.skSetIconCount(effIconCount(sk) - 1); Panels.syncInspector(); });
+    var sl = slider(effIconCount(sk), 1, 9, 1, function (v) {
+      CV.skSet('iconCount', v);
+    }, function (v) { return v + ' 个'; });
+    var inp = sl.querySelector('input'), val = sl.querySelector('.val');
+    if (inp) inp.style.flex = '1';
+    var plus = el('button', 'btn sm', '＋');
+    plus.type = 'button';
+    plus.title = '多一个';
+    plus.addEventListener('click', function () { CV.skSetIconCount(effIconCount(sk) + 1); Panels.syncInspector(); });
+    wrap.appendChild(minus);
+    if (inp) wrap.appendChild(inp);
+    if (val) wrap.appendChild(val);
+    wrap.appendChild(plus);
+    return wrap;
+  }
+
+  /* 选中块的缩放 */
+  function scaleCtl() {
+    var key = (CV.skolSel && CV.skolSel.key) || null;
+    if (!key) return el('div', 'note', '先在画布上点一块（或拖它的角）');
+    var cur = CV.skScaleGet(key);
+    var sl = slider(Math.round(cur * 100), 20, 300, 5, function (v) {
+      App.doc.skill.scale = App.doc.skill.scale || {};
+      if (Math.abs(v / 100 - 1) < 0.01) delete App.doc.skill.scale[key];
+      else App.doc.skill.scale[key] = v / 100;
+      var el2 = CV.skillEl(key);
+      if (el2) {
+        el2.style.transformOrigin = 'center center';
+        el2.style.scale = Math.abs(v / 100 - 1) < 0.01 ? '' : String(v / 100);
+      }
+      if (App.drawSel) App.drawSel();
+    }, function (v) { return v + '%'; });
+    var inp = sl.querySelector('input');
+    if (inp) inp.addEventListener('change', function () { App.pushHist(); App.commit(); });
+    return sl;
+  }
+
   function alignBar() {
     var wrap = el('div', 'sk-align');
     [['cx', '水平居中'], ['left', '贴左'], ['right', '贴右'],
@@ -1553,11 +1628,9 @@
       rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
 
       rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
-      (sk.layout === 'swiss'
-        ? rowField('图标数量', slider(effIconCount(sk), 1, 9, 1, function (v) { CV.skSet('iconCount', v); }, function (v) {
-            return v + ' 个（含主图标）';
-          }), '圆阵用到的品牌数')
-        : el('div')),
+      rowField('图标数量', iconCountCtl(sk), '拖滑块或点 − / + · 右键圆阵里的图标可单独删'),
+      rowField('圆阵图标', iconSlots(sk), '点槽位 → 去左侧图标库点一个；右键删掉这一枚'),
+      rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
       rowField(sk.layout === 'swiss' ? '图标（主 + 圆阵）' : '主图标', icb, '点槽位 → 去左侧图标库点一个'),
       rowField('对齐画布', alignBar(), '先点一块再对齐'),
       reset
@@ -2354,7 +2427,13 @@
       var dp = docPoint(e.clientX, e.clientY);
       if (!dp) return;
       App.__skipClick = true;
-      dropAtCursor(ref, e.clientX, e.clientY, tileScreen);
+      if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
+        /* skills 文档：按落点分配（主图标 / 某一枚圆阵 / 新加一枚） */
+        var info = CV.skDropIcon(CV.toSkillIcon(ref), e.clientX, e.clientY);
+        if (info) App.toast('已换成：' + info, 'ok');
+      } else {
+        dropAtCursor(ref, e.clientX, e.clientY, tileScreen);
+      }
       if (fromPop && typeof closePop === 'function') closePop();
       setTimeout(function () { App.__skipClick = false; }, 60);
     }

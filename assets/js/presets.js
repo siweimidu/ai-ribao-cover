@@ -1427,13 +1427,17 @@
       if (MG.y(l.y) < -2) l.y = 0;
     });
 
-    /* 3a) 文字比画布还宽 -> 收窄（fit 会自动缩字号） */
+    /* 3a) 文字右出界 / 没给宽度 -> 收窄并按画布单位夹回（fit 会自动缩字号）
+       注意文档坐标是 master 单位，doc.w 是渲染像素，必须用 MG 换算，别混着算 */
     L.forEach(function (l) {
       if (l.type !== 'text' || !vis(l)) return;
-      var maxW = doc.w - 24;
-      if ((l.w || 0) > maxW) l.w = maxW;
-      if ((l.x || 0) < 12) l.x = 12;
-      if (l.x + l.w > doc.w - 12) l.x = Math.max(12, doc.w - 12 - l.w);
+      var maxW = Math.round((doc.w - 24) / MG.k);
+      if (!l.w || l.w > maxW) l.w = maxW;
+      if (MG.x(l.x) < 12) l.x = Math.round(12 / MG.k);
+      var right = MG.x(l.x) + MG.w(l.w);
+      if (right > doc.w - 12) {
+        l.x = Math.max(Math.round(12 / MG.k), Math.round((doc.w - 12 - MG.w(l.w)) / MG.k));
+      }
     });
 
     /* 3) 越界夹回画布（仅形状/图标；文字由 3a 段处理，其高度自适应不能当数值用） */

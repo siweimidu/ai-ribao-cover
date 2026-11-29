@@ -448,10 +448,29 @@
       root.appendChild(drop);
       root._drop = drop;
     }
+    try { CV.keepTextInside(doc, root); } catch (e) { }
     return { root: root, map: map };
   };
 
   /** 所有图片解码完成（出图前等待） */
+  /* 出界守卫：文字宽度由内容决定，某些风格会右溢出；这里整体挪回画布内（只动文字层） */
+  CV.keepTextInside = function (doc, root) {
+    if (!doc || !root) return;
+    var pad = 16;
+    var texts = root.querySelectorAll('.cv-text');
+    for (var i = 0; i < texts.length; i++) {
+      var el = texts[i];
+      var w = el.offsetWidth, h = el.offsetHeight;
+      if (!w || !h) continue;
+      if (w >= doc.w - 4 && h >= doc.h - 4) continue;
+      var left = el.offsetLeft, top = el.offsetTop;
+      if (left < 0) { el.style.left = '0px'; left = 0; }
+      if (left + w > doc.w - pad) el.style.left = Math.max(0, doc.w - pad - w) + 'px';
+      if (top < 0) { el.style.top = '0px'; top = 0; }
+      if (top + h > doc.h - pad) el.style.top = Math.max(0, doc.h - pad - h) + 'px';
+    }
+  };
+
   CV.ready = function (host) {
     var imgs = [].slice.call(host.querySelectorAll('img'));
     return Promise.all(imgs.map(function (im) {

@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-29T17:30:46.333Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-29T18:47:33.133Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -1657,13 +1657,17 @@
       if (MG.y(l.y) < -2) l.y = 0;
     });
 
-    /* 3a) 文字比画布还宽 -> 收窄（fit 会自动缩字号） */
+    /* 3a) 文字右出界 / 没给宽度 -> 收窄并按画布单位夹回（fit 会自动缩字号）
+       注意文档坐标是 master 单位，doc.w 是渲染像素，必须用 MG 换算，别混着算 */
     L.forEach(function (l) {
       if (l.type !== 'text' || !vis(l)) return;
-      var maxW = doc.w - 24;
-      if ((l.w || 0) > maxW) l.w = maxW;
-      if ((l.x || 0) < 12) l.x = 12;
-      if (l.x + l.w > doc.w - 12) l.x = Math.max(12, doc.w - 12 - l.w);
+      var maxW = Math.round((doc.w - 24) / MG.k);
+      if (!l.w || l.w > maxW) l.w = maxW;
+      if (MG.x(l.x) < 12) l.x = Math.round(12 / MG.k);
+      var right = MG.x(l.x) + MG.w(l.w);
+      if (right > doc.w - 12) {
+        l.x = Math.max(Math.round(12 / MG.k), Math.round((doc.w - 12 - MG.w(l.w)) / MG.k));
+      }
     });
 
     /* 3) 越界夹回画布（仅形状/图标；文字由 3a 段处理，其高度自适应不能当数值用） */
@@ -2478,10 +2482,29 @@
       root.appendChild(drop);
       root._drop = drop;
     }
+    try { CV.keepTextInside(doc, root); } catch (e) { }
     return { root: root, map: map };
   };
 
   /** 所有图片解码完成（出图前等待） */
+  /* 出界守卫：文字宽度由内容决定，某些风格会右溢出；这里整体挪回画布内（只动文字层） */
+  CV.keepTextInside = function (doc, root) {
+    if (!doc || !root) return;
+    var pad = 16;
+    var texts = root.querySelectorAll('.cv-text');
+    for (var i = 0; i < texts.length; i++) {
+      var el = texts[i];
+      var w = el.offsetWidth, h = el.offsetHeight;
+      if (!w || !h) continue;
+      if (w >= doc.w - 4 && h >= doc.h - 4) continue;
+      var left = el.offsetLeft, top = el.offsetTop;
+      if (left < 0) { el.style.left = '0px'; left = 0; }
+      if (left + w > doc.w - pad) el.style.left = Math.max(0, doc.w - pad - w) + 'px';
+      if (top < 0) { el.style.top = '0px'; top = 0; }
+      if (top + h > doc.h - pad) el.style.top = Math.max(0, doc.h - pad - h) + 'px';
+    }
+  };
+
   CV.ready = function (host) {
     var imgs = [].slice.call(host.querySelectorAll('img'));
     return Promise.all(imgs.map(function (im) {
@@ -2962,9 +2985,10 @@ CV.SK = {
   var CARRY = ['title', 'brand', 'product', 'kicker', 'date', 'issue', 'header', 'icon', 'heroIcon',
     'tone', 'gradientTone', 'bg', '__bgData', 'icons', 'iconCount', 'off', 'id'];
   /* 每种版式有哪些可位移的块：换版式时把不存在的清掉，免得残留一份看不见的偏移 */
+  var BADGE_KEYS = ['badge0', 'badge1', 'badge2', 'badge3', 'badge4', 'badge5', 'badge6', 'badge7', 'badge8'];
   CV.SK_KEYS_OF = {
-    press: ['masthead', 'date', 'hero', 'title'],
-    swiss: ['masthead', 'date', 'icons', 'brand', 'product', 'rule', 'kicker']
+    press: ['masthead', 'date', 'hero', 'title'].concat(BADGE_KEYS),
+    swiss: ['masthead', 'date', 'icons', 'brand', 'product', 'rule', 'kicker'].concat(BADGE_KEYS)
   };
 
   CV.composeSkill = function (style, content, ratio, prev) {
@@ -3140,6 +3164,7 @@ CV.SK = {
       'translate(' + ox + 'px,' + oy + 'px) scale(' + k + ')';
     tagKeys(st);
     applyOffsets(st, sk.off || {});
+    applyScale(st, sk.scale || {});
     host.appendChild(root);
     /* 字体晚到的话，量出来的字号是错的：就绪后按同一份 doc 再排一次 */
     if (!fontsDone) ensureFonts(function () {
@@ -3157,7 +3182,20 @@ CV.SK = {
         if (el.classList.contains(KEY_OF[i][0])) { el.dataset.sk = KEY_OF[i][1]; return; }
       }
     });
+    /* 圆阵里每一枚单独可拖、可缩放 */
+    st.querySelectorAll('.badge').forEach(function (b, i) { b.dataset.sk = 'badge' + i; });
   }
+
+  function applyScale(st, scale) {
+    Object.keys(scale || {}).forEach(function (key) {
+      var el = st.querySelector('[data-sk="' + key + '"]');
+      var v = scale[key];
+      if (!el || !v || Math.abs(v - 1) < 0.001) return;
+      el.style.transformOrigin = 'center center';
+      el.style.scale = String(v);
+    });
+  }
+  CV.applySkillScale = applyScale;
 
   function applyOffsets(st, off) {
     Object.keys(off || {}).forEach(function (key) {
@@ -3178,15 +3216,28 @@ CV.SK = {
     return { key: hit.dataset.sk, el: hit };
   };
 
-  /* 元素在文档坐标里的框（已扣掉编辑器缩放） */
+  /* 元素在文档坐标里的框（已扣掉编辑器缩放）
+     注意：SVG 标题的字形会超出 svg 盒子，所以取「自己 + 全部子孙」的外框并集 */
   CV.skillRect = function (el) {
     if (!el) return null;
     var root = document.querySelector('.cv-skill-root');
     if (!root) return null;
-    var a = el.getBoundingClientRect(), b = root.getBoundingClientRect();
-    if (!a.width && !a.height) return null;
+    var b = root.getBoundingClientRect();
     var sx = root.offsetWidth / (b.width || 1), sy = root.offsetHeight / (b.height || 1);
-    return { x: (a.left - b.left) * sx, y: (a.top - b.top) * sy, w: a.width * sx, h: a.height * sy };
+    var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+    function add(node) {
+      var r = node.getBoundingClientRect();
+      if (!r.width && !r.height) return;
+      x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top);
+      x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom);
+    }
+    add(el);
+    if (el.querySelectorAll) {
+      var kids = el.querySelectorAll('*');
+      for (var i = 0; i < kids.length; i++) add(kids[i]);
+    }
+    if (!isFinite(x0)) return null;
+    return { x: (x0 - b.left) * sx, y: (y0 - b.top) * sy, w: (x1 - x0) * sx, h: (y1 - y0) * sy };
   };
 
   /* ---------- 选择 ---------- */
@@ -3305,19 +3356,149 @@ CV.SK = {
     if (App.commit) App.commit();
   };
 
+  /* ---------- 缩放（拖四角） ---------- */
+  var scaling = null;
+  /* 命中四角：直接按屏幕距离判断，不依赖覆盖层能否被点中（块跑出画布也能缩） */
+  CV.skCornerHit = function (cx, cy, key, r) {
+    var el = CV.skillEl(key);
+    if (!el) return null;
+    var b = el.getBoundingClientRect();
+    if (!b.width && !b.height) return null;
+    r = r || 12;
+    var corners = { nw: [b.left, b.top], ne: [b.right, b.top], sw: [b.left, b.bottom], se: [b.right, b.bottom] };
+    for (var k in corners) {
+      var dx = cx - corners[k][0], dy = cy - corners[k][1];
+      if (dx * dx + dy * dy <= r * r) return k;
+    }
+    return null;
+  };
+
+  CV.skScaleStart = function (e, key, dir) {
+    var el = CV.skillEl(key);
+    var App = window.App;
+    if (!el || !App) return;
+    e.preventDefault();
+    e.stopPropagation();
+    var r = el.getBoundingClientRect();
+    var base = (App.doc.skill.scale && App.doc.skill.scale[key]) || 1;
+    var span = Math.max(40, (r.width + r.height) / 2);
+    var sx = e.clientX, sy = e.clientY;
+    var sxDir = dir.indexOf('e') > -1 ? 1 : -1;
+    var syDir = dir.indexOf('s') > -1 ? 1 : -1;
+    scaling = { key: key, el: el, base: base, span: span, sx: sx, sy: sy, sxDir: sxDir, syDir: syDir, val: base };
+    document.body.classList.add('sk-dragging');
+    try { e.target.setPointerCapture(e.pointerId); } catch (err) { }
+  };
+  document.addEventListener('pointermove', function (e) {
+    if (!scaling) return;
+    var d = ((e.clientX - scaling.sx) * scaling.sxDir + (e.clientY - scaling.sy) * scaling.syDir) / 2;
+    var v = Math.max(0.2, Math.min(6, scaling.base + d / (scaling.span / 2)));
+    v = Math.round(v * 100) / 100;
+    scaling.val = v;
+    scaling.el.style.transformOrigin = 'center center';
+    scaling.el.style.scale = String(v);
+    var App = window.App;
+    if (App && App.drawSel) App.drawSel();
+  });
+  document.addEventListener('pointerup', function () {
+    if (!scaling) return;
+    var s = scaling;
+    scaling = null;
+    document.body.classList.remove('sk-dragging');
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    App.doc.skill.scale = App.doc.skill.scale || {};
+    if (Math.abs(s.val - 1) < 0.01) delete App.doc.skill.scale[s.key];
+    else App.doc.skill.scale[s.key] = s.val;
+    if (App.pushHist) App.pushHist();
+    if (App.commit) App.commit();
+    if (App.drawSel) App.drawSel();
+  });
+  CV.skScaleGet = function (key) {
+    var App = window.App;
+    return (App && App.doc.skill.scale && App.doc.skill.scale[key]) || 1;
+  };
+  CV.skScaleReset = function (key) {
+    var App = window.App;
+    if (!App || !App.doc.skill || !App.doc.skill.scale) return;
+    delete App.doc.skill.scale[key];
+    var el = CV.skillEl(key);
+    if (el) el.style.scale = '';
+    if (App.drawSel) App.drawSel();
+  };
+
   /* ---------- 拖拽 ---------- */
   var drag = null;
   var lastTap = { key: null, at: 0 };
+
+  /* 图标库拖进来的落点分配 */
+  CV.skDropIcon = function (path, clientX, clientY) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return '';
+    var pick = CV.skillPick(clientX, clientY);
+    var sk = App.doc.skill;
+    var hero = CV.skillEl('hero');
+    var inHero = false;
+    if (hero) {
+      var hr = hero.getBoundingClientRect();
+      inHero = clientX >= hr.left && clientX <= hr.right && clientY >= hr.top && clientY <= hr.bottom;
+    }
+    if (pick && /^badge\d+$/.test(pick.key)) {
+      var i = Number(pick.key.slice(5));
+      if (i === 0) { sk.icon = path; sk.heroIcon = ''; }
+      else { sk.icons = (sk.icons || []).filter(Boolean); sk.icons[i - 1] = path; sk.iconCount = ''; }
+      App.apply(); App.commit();
+      return '第 ' + (i + 1) + ' 枚图标';
+    }
+    if (inHero) {
+      sk.icon = path; sk.heroIcon = '';
+      App.apply(); App.commit();
+      return '主图标';
+    }
+    if ((sk.layout || 'press') === 'swiss') {
+      sk.icons = (sk.icons || []).filter(Boolean).concat([path]).slice(0, 8);
+      sk.iconCount = '';
+      App.apply(); App.commit();
+      return '圆阵新加一枚';
+    }
+    sk.icon = path; sk.heroIcon = '';
+    App.apply(); App.commit();
+    return '主图标（press 只有主视觉位）';
+  };
 
   CV.bindSkill = function (root, App) {
     var st = root.querySelector('.cv-skill');
     if (!st || st._skBound) return;
     st._skBound = true;
 
+    /* 从左侧图标库拖图标进来 */
+    st.addEventListener('dragover', function (e) {
+      if (!e.dataTransfer) return;
+      e.preventDefault();
+      e.dataTransfer.dropEffect = 'copy';
+      st.classList.add('sk-drop');
+    });
+    st.addEventListener('dragleave', function () { st.classList.remove('sk-drop'); });
+    st.addEventListener('drop', function (e) {
+      if (!e.dataTransfer) return;
+      e.preventDefault();
+      st.classList.remove('sk-drop');
+      var raw = e.dataTransfer.getData('text/plain') || e.dataTransfer.getData('text');
+      if (!raw) return;
+      var info = CV.skDropIcon(CV.toSkillIcon(raw), e.clientX, e.clientY);
+      if (info) App.toast('已换成：' + info, 'ok');
+    });
+
     st.addEventListener('pointerdown', function (e) {
       if (e.button !== 0 || App.editing) return;
       var pick = CV.skillPick(e.clientX, e.clientY);
       if (!pick) { CV.skSelect(null); return; }
+      /* 先看是不是在拽四角（缩放），再谈选择/拖动 */
+      var selK = (CV.skolSel && CV.skolSel.key) || null;
+      if (selK) {
+        var corner = CV.skCornerHit(e.clientX, e.clientY, selK, 13);
+        if (corner) { e.preventDefault(); e.stopPropagation(); CV.skScaleStart(e, selK, corner); return; }
+      }
       /* 单击选，400ms 内连点同一块＝双击改字（比 dblclick 事件可靠，触摸也生效） */
       var now = Date.now();
       var dbl = lastTap.key === pick.key && now - lastTap.at < 400;
@@ -3338,6 +3519,23 @@ CV.SK = {
       };
       document.body.classList.add('sk-dragging');
       try { pick.el.setPointerCapture(e.pointerId); } catch (err) { }
+    });
+
+    /* 右键：删掉这一枚圆阵图标（主图标不能删，只能换） */
+    st.addEventListener('contextmenu', function (e) {
+      var pick = CV.skillPick(e.clientX, e.clientY);
+      if (!pick || pick.key.indexOf('badge') !== 0) return;
+      e.preventDefault();
+      var i = Number(pick.key.slice(5));
+      if (i <= 0) { App.toast('主图标不能删，点它再从图标库选一个来换', ''); return; }
+      App.doc.skill.icons = (App.doc.skill.icons || []).filter(Boolean);
+      App.doc.skill.icons.splice(i - 1, 1);
+      App.doc.skill.iconCount = '';
+      if (App.doc.skill.scale) delete App.doc.skill.scale[pick.key];
+      if (App.doc.skill.off) delete App.doc.skill.off[pick.key];
+      App.apply(); App.commit();
+      if (window.Panels) Panels.syncInspector();
+      App.toast('已删掉第 ' + (i + 1) + ' 枚图标', 'ok');
     });
 
     st.addEventListener('dblclick', function (e) {
@@ -3443,6 +3641,40 @@ CV.SK = {
     brand: '品牌名', product: '产品名', rule: '色条', kicker: '副标行'
   };
 
+  var PAD_POOL = ['OpenAI/OpenAI/symbol-color', 'Anthropic/Claude/symbol-color', 'Google/Gemini/symbol-color',
+    'DeepSeek/DeepSeek/symbol-color', '月之暗面/Kimi/symbol-color', 'MiniMax/MiniMax/symbol-color',
+    '智谱 AI/智谱 AI/symbol-color', 'xAI/Grok/symbol-color', '阿里通义/Qwen/appicon'];
+
+  /* 把「主图标 + 圆阵」调到 n 个：多了截断，少了从池子里补 */
+  CV.skSetIconCount = function (n) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    n = Math.max(1, Math.min(9, n | 0));
+    var sk = App.doc.skill;
+    var icons = (sk.icons || []).filter(Boolean);
+    var want = n - 1;
+    if (icons.length > want) icons = icons.slice(0, want);
+    else {
+      var used = [sk.icon].concat(icons);
+      for (var i = 0; icons.length < want && i < PAD_POOL.length * 2; i++) {
+        var cand = PAD_POOL[i % PAD_POOL.length];
+        if (used.indexOf(cand) < 0) { icons.push(cand); used.push(cand); }
+      }
+    }
+    sk.icons = icons;
+    sk.iconCount = '';
+    /* 顺手清掉超出范围的位移/缩放 */
+    [sk.off, sk.scale].forEach(function (m) {
+      if (!m) return;
+      Object.keys(m).forEach(function (k) {
+        var m2 = /^badge(\d+)$/.exec(k);
+        if (m2 && Number(m2[1]) >= n) delete m[k];
+      });
+    });
+    App.apply();
+    if (App.commit) App.commit();
+  };
+
   CV.skNudge = function (key, dx, dy) {
     var App = window.App;
     if (!App || !App.doc.skill) return;
@@ -3456,10 +3688,11 @@ CV.SK = {
 
   CV.skResetOffset = function (key) {
     var App = window.App;
-    if (!App || !App.doc.skill || !App.doc.skill.off) return;
-    delete App.doc.skill.off[key];
+    if (!App || !App.doc.skill) return;
+    if (App.doc.skill.off) delete App.doc.skill.off[key];
+    if (App.doc.skill.scale) delete App.doc.skill.scale[key];
     var el = CV.skillEl(key);
-    if (el) el.style.translate = '';
+    if (el) { el.style.translate = ''; el.style.scale = ''; }
     if (App.drawSel) App.drawSel();
   };
 
@@ -4536,11 +4769,39 @@ Promise.all([
 
   /* ---------- 画布：纸纹 / 背景 ---------- */
   var paperRefs = {};
+  /* skills 文档的画布页：只留跟真源有关的（底纹 / 复位 / 说明） */
+  function buildSkillCanvasPane(p) {
+    var sk = App.doc.skill || {};
+    var tip = el('div', 'note');
+    tip.innerHTML = '<b>skills 版式</b>：底色、渐变、纸张纹理都由真源决定，这里只留信息底纹与复位。';
+    p.appendChild(tip);
+    p.appendChild(group('信息底纹（' + (sk.layout === 'press' ? 'press' : 'swiss') + '）', [bgSwatches(sk)]));
+    var resetAll = el('button', 'btn sm', '复位全部位移与缩放');
+    resetAll.type = 'button';
+    resetAll.addEventListener('click', function () {
+      App.doc.skill.off = {};
+      App.doc.skill.scale = {};
+      App.apply(); App.commit();
+      App.toast('已复位', 'ok');
+    });
+    p.appendChild(group('复位', [resetAll]));
+    var keys = el('div', 'note');
+    keys.innerHTML = '<b>快捷键</b>：拖块移动（Shift/Alt 关吸附）· 拖角缩放 · 双击改字 · 方向键微调 · Delete 复位该块 · Ctrl+0 适应 · Ctrl+1 100%';
+    p.appendChild(keys);
+  }
+
   function buildCanvasPane() {
     setTimeout(function () { bindRangeFills(document); }, 0);
     var p = $('#paneCanvas');
     if (!p) return;
     p.innerHTML = '';
+    /* 按文档类型分派：skills 文档只显示跟真源有关的东西 */
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
+      p.dataset.mode = 'skill';
+      buildSkillCanvasPane(p);
+      return;
+    }
+    p.dataset.mode = 'layer';
     var g1 = el('div', 'group');
     var h = el('div', 'group-h');
     h.appendChild(el('span', 'group-t', '纸纹'));
@@ -4862,6 +5123,9 @@ Promise.all([
 
   function syncCanvas() {
     setTimeout(function () { bindRangeFills(document); }, 0);
+    var pane = $('#paneCanvas');
+    var want = (CV.isSkillDoc && CV.isSkillDoc(App.doc)) ? 'skill' : 'layer';
+    if (pane && pane.dataset.mode !== want) { buildCanvasPane(); return; }
     var d = App.doc;
     var sw = $('#paperSwitch');
     if (sw) sw.classList.toggle('on', !(d.paper && d.paper.on === false));
@@ -5295,6 +5559,50 @@ Promise.all([
     return wrap;
   }
 
+  /* 数量：滑块 + − / + 三个入口 */
+  function iconCountCtl(sk) {
+    var wrap = el('div', 'sk-count');
+    var minus = el('button', 'btn sm', '−');
+    minus.type = 'button';
+    minus.title = '少一个';
+    minus.addEventListener('click', function () { CV.skSetIconCount(effIconCount(sk) - 1); Panels.syncInspector(); });
+    var sl = slider(effIconCount(sk), 1, 9, 1, function (v) {
+      CV.skSet('iconCount', v);
+    }, function (v) { return v + ' 个'; });
+    var inp = sl.querySelector('input'), val = sl.querySelector('.val');
+    if (inp) inp.style.flex = '1';
+    var plus = el('button', 'btn sm', '＋');
+    plus.type = 'button';
+    plus.title = '多一个';
+    plus.addEventListener('click', function () { CV.skSetIconCount(effIconCount(sk) + 1); Panels.syncInspector(); });
+    wrap.appendChild(minus);
+    if (inp) wrap.appendChild(inp);
+    if (val) wrap.appendChild(val);
+    wrap.appendChild(plus);
+    return wrap;
+  }
+
+  /* 选中块的缩放 */
+  function scaleCtl() {
+    var key = (CV.skolSel && CV.skolSel.key) || null;
+    if (!key) return el('div', 'note', '先在画布上点一块（或拖它的角）');
+    var cur = CV.skScaleGet(key);
+    var sl = slider(Math.round(cur * 100), 20, 300, 5, function (v) {
+      App.doc.skill.scale = App.doc.skill.scale || {};
+      if (Math.abs(v / 100 - 1) < 0.01) delete App.doc.skill.scale[key];
+      else App.doc.skill.scale[key] = v / 100;
+      var el2 = CV.skillEl(key);
+      if (el2) {
+        el2.style.transformOrigin = 'center center';
+        el2.style.scale = Math.abs(v / 100 - 1) < 0.01 ? '' : String(v / 100);
+      }
+      if (App.drawSel) App.drawSel();
+    }, function (v) { return v + '%'; });
+    var inp = sl.querySelector('input');
+    if (inp) inp.addEventListener('change', function () { App.pushHist(); App.commit(); });
+    return sl;
+  }
+
   function alignBar() {
     var wrap = el('div', 'sk-align');
     [['cx', '水平居中'], ['left', '贴左'], ['right', '贴右'],
@@ -5349,11 +5657,9 @@ Promise.all([
       rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
 
       rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
-      (sk.layout === 'swiss'
-        ? rowField('图标数量', slider(effIconCount(sk), 1, 9, 1, function (v) { CV.skSet('iconCount', v); }, function (v) {
-            return v + ' 个（含主图标）';
-          }), '圆阵用到的品牌数')
-        : el('div')),
+      rowField('图标数量', iconCountCtl(sk), '拖滑块或点 − / + · 右键圆阵里的图标可单独删'),
+      rowField('圆阵图标', iconSlots(sk), '点槽位 → 去左侧图标库点一个；右键删掉这一枚'),
+      rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
       rowField(sk.layout === 'swiss' ? '图标（主 + 圆阵）' : '主图标', icb, '点槽位 → 去左侧图标库点一个'),
       rowField('对齐画布', alignBar(), '先点一块再对齐'),
       reset
@@ -6150,7 +6456,13 @@ Promise.all([
       var dp = docPoint(e.clientX, e.clientY);
       if (!dp) return;
       App.__skipClick = true;
-      dropAtCursor(ref, e.clientX, e.clientY, tileScreen);
+      if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
+        /* skills 文档：按落点分配（主图标 / 某一枚圆阵 / 新加一枚） */
+        var info = CV.skDropIcon(CV.toSkillIcon(ref), e.clientX, e.clientY);
+        if (info) App.toast('已换成：' + info, 'ok');
+      } else {
+        dropAtCursor(ref, e.clientX, e.clientY, tileScreen);
+      }
       if (fromPop && typeof closePop === 'function') closePop();
       setTimeout(function () { App.__skipClick = false; }, 60);
     }
@@ -6803,8 +7115,9 @@ Promise.all([
       box.className = 'sel' + (l.id === App.sel ? '' : ' secondary');
       box.style.left = el2.offsetLeft + 'px';
       box.style.top = el2.offsetTop + 'px';
-      box.style.width = el2.offsetWidth + 'px';
-      box.style.height = el2.offsetHeight + 'px';
+      /* 文字可能溢出自身盒子（nowrap / 描边），选框要按真实占位来，别只按 offsetWidth */
+      box.style.width = Math.max(el2.offsetWidth, el2.scrollWidth) + 'px';
+      box.style.height = Math.max(el2.offsetHeight, el2.scrollHeight) + 'px';
       if (l.rot) box.style.transform = 'rotate(' + l.rot + 'deg)';
       if (l.id === App.sel) {
         var tag = document.createElement('div');
@@ -6838,9 +7151,26 @@ Promise.all([
     d.style.cssText = 'position:absolute;left:' + box.x + 'px;top:' + box.y + 'px;width:' + box.w + 'px;height:' + box.h + 'px;pointer-events:none';
     var tg = document.createElement('div');
     tg.className = 'tag';
+    var sc = CV.skScaleGet ? CV.skScaleGet(sel.key) : 1;
     tg.textContent = (SK_LABEL[sel.key] || sel.key) + ' · ' + Math.round(box.w) + '×' + Math.round(box.h) +
+      (Math.abs(sc - 1) > 0.01 ? ' · ×' + sc.toFixed(2) : '') +
       (CV.__skFieldOf && CV.__skFieldOf[sel.key] ? ' · 双击改字' : '');
     d.appendChild(tg);
+    /* 四角缩放：拖角=缩放这一块，双击标签复位 */
+    ['nw', 'ne', 'sw', 'se'].forEach(function (k) {
+      var hd = document.createElement('div');
+      hd.className = 'h';
+      hd.dataset.h = k;
+      hd.style.pointerEvents = 'auto';
+      hd.addEventListener('pointerdown', function (e) { CV.skScaleStart(e, sel.key, k); });
+      d.appendChild(hd);
+    });
+    tg.style.pointerEvents = 'auto';
+    tg.title = '双击复位缩放';
+    tg.addEventListener('dblclick', function () {
+      CV.skScaleReset(sel.key);
+      App.pushHist(); App.apply(); App.commit();
+    });
     host.appendChild(d);
     showSelInfo([]);
   }
@@ -7495,11 +7825,37 @@ Promise.all([
       x0 = Math.min(x0, it.l.x); y0 = Math.min(y0, it.l.y);
       x1 = Math.max(x1, it.l.x + it.w); y1 = Math.max(y1, it.l.y + it.h);
     });
+    var M = 64;
+    /* 放不下就整体缩小（之前只夹原点，9 个大图标会互相压 + 冲出画布） */
+    var availW = App.doc.w - M * 2, availH = App.doc.h - M * 2;
+    var sFit = Math.min(1, availW / Math.max(1, totalW), availH / Math.max(1, totalH));
+    if (sFit < 0.999) {
+      items.forEach(function (it) {
+        var nw = Math.max(10, Math.round(it.w * sFit));
+        var nh = Math.max(10, Math.round((it.h || it.w) * sFit));
+        it.l.w = nw;
+        if (it.l.type !== 'text') it.l.h = nh;
+        /* 同一枚图标后面的圆环跟着缩，保持同心 */
+        App.doc.layers.forEach(function (c) {
+          if (!c || c.type !== 'shape') return;
+          if (String(c.role) !== 'cring_' + it.l.id) return;
+          var cx0 = c.x + (c.w || 0) / 2, cy0 = c.y + (c.h || c.w || 0) / 2;
+          c.w = Math.max(10, Math.round((c.w || 0) * sFit));
+          c.h = Math.max(10, Math.round((c.h || c.w || 0) * sFit));
+          c.x = Math.round(cx0 - c.w / 2);
+          c.y = Math.round(cy0 - c.h / 2);
+        });
+        it.w = it.l.w; it.h = it.l.h || nh;
+      });
+      cw = 0; ch = 0;
+      items.forEach(function (it) { cw = Math.max(cw, it.w); ch = Math.max(ch, it.h); });
+      cellW = cw + gap; cellH = ch + gap;
+      totalW = n * cellW - gap; totalH = rows * cellH - gap;
+    }
     var bxc = (x0 + x1) / 2, byc = (y0 + y1) / 2;
     var ox = bxc - totalW / 2, oy = byc - totalH / 2;
-    var M = 64;
-    if (totalW <= App.doc.w - M * 2) ox = Math.max(M, Math.min(ox, App.doc.w - M - totalW));
-    if (totalH <= App.doc.h - M * 2) oy = Math.max(M, Math.min(oy, App.doc.h - M - totalH));
+    ox = Math.max(M, Math.min(ox, App.doc.w - M - totalW));
+    oy = Math.max(M, Math.min(oy, App.doc.h - M - totalH));
     items.forEach(function (it, i) {
       var c = i % n, r = Math.floor(i / n);
       it.l.x = Math.round(ox + c * cellW + (cw - it.w) / 2);
@@ -8027,6 +8383,16 @@ Promise.all([
     stampBuild();
     var doc = App.loadLocal();
     if (!doc || !doc.layers) doc = CV.skillDocFromItem(CV.SK_SAMPLE);
+    /* 老存档的 style 已经是 skills 版式、但文档还是图层结构 → 直接升级，避免属性面板串味 */
+    try {
+      var st0 = doc.style ? CV.styleById(doc.style) : null;
+      if (st0 && st0.engine === 'skill' && doc.engine !== 'skill') {
+        var up = CV.compose(doc.style, doc.layout, doc.content || CV.defaultContent(), doc.ratio);
+        up.id = doc.id;
+        doc = up;
+        setTimeout(function () { App.toast('旧存档已升级成 skills 版式（文案保留）', 'ok'); }, 700);
+      }
+    } catch (e) { }
     if (!doc.ratio) doc.ratio = 'land';
     /* 版式升级：老存档按当前预设自动重排，避免看到过期布局 */
     var prevPv = doc.pv;

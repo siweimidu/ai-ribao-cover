@@ -560,8 +560,9 @@
       box.className = 'sel' + (l.id === App.sel ? '' : ' secondary');
       box.style.left = el2.offsetLeft + 'px';
       box.style.top = el2.offsetTop + 'px';
-      box.style.width = el2.offsetWidth + 'px';
-      box.style.height = el2.offsetHeight + 'px';
+      /* 文字可能溢出自身盒子（nowrap / 描边），选框要按真实占位来，别只按 offsetWidth */
+      box.style.width = Math.max(el2.offsetWidth, el2.scrollWidth) + 'px';
+      box.style.height = Math.max(el2.offsetHeight, el2.scrollHeight) + 'px';
       if (l.rot) box.style.transform = 'rotate(' + l.rot + 'deg)';
       if (l.id === App.sel) {
         var tag = document.createElement('div');
@@ -595,9 +596,26 @@
     d.style.cssText = 'position:absolute;left:' + box.x + 'px;top:' + box.y + 'px;width:' + box.w + 'px;height:' + box.h + 'px;pointer-events:none';
     var tg = document.createElement('div');
     tg.className = 'tag';
+    var sc = CV.skScaleGet ? CV.skScaleGet(sel.key) : 1;
     tg.textContent = (SK_LABEL[sel.key] || sel.key) + ' · ' + Math.round(box.w) + '×' + Math.round(box.h) +
+      (Math.abs(sc - 1) > 0.01 ? ' · ×' + sc.toFixed(2) : '') +
       (CV.__skFieldOf && CV.__skFieldOf[sel.key] ? ' · 双击改字' : '');
     d.appendChild(tg);
+    /* 四角缩放：拖角=缩放这一块，双击标签复位 */
+    ['nw', 'ne', 'sw', 'se'].forEach(function (k) {
+      var hd = document.createElement('div');
+      hd.className = 'h';
+      hd.dataset.h = k;
+      hd.style.pointerEvents = 'auto';
+      hd.addEventListener('pointerdown', function (e) { CV.skScaleStart(e, sel.key, k); });
+      d.appendChild(hd);
+    });
+    tg.style.pointerEvents = 'auto';
+    tg.title = '双击复位缩放';
+    tg.addEventListener('dblclick', function () {
+      CV.skScaleReset(sel.key);
+      App.pushHist(); App.apply(); App.commit();
+    });
     host.appendChild(d);
     showSelInfo([]);
   }
@@ -1252,11 +1270,37 @@
       x0 = Math.min(x0, it.l.x); y0 = Math.min(y0, it.l.y);
       x1 = Math.max(x1, it.l.x + it.w); y1 = Math.max(y1, it.l.y + it.h);
     });
+    var M = 64;
+    /* 放不下就整体缩小（之前只夹原点，9 个大图标会互相压 + 冲出画布） */
+    var availW = App.doc.w - M * 2, availH = App.doc.h - M * 2;
+    var sFit = Math.min(1, availW / Math.max(1, totalW), availH / Math.max(1, totalH));
+    if (sFit < 0.999) {
+      items.forEach(function (it) {
+        var nw = Math.max(10, Math.round(it.w * sFit));
+        var nh = Math.max(10, Math.round((it.h || it.w) * sFit));
+        it.l.w = nw;
+        if (it.l.type !== 'text') it.l.h = nh;
+        /* 同一枚图标后面的圆环跟着缩，保持同心 */
+        App.doc.layers.forEach(function (c) {
+          if (!c || c.type !== 'shape') return;
+          if (String(c.role) !== 'cring_' + it.l.id) return;
+          var cx0 = c.x + (c.w || 0) / 2, cy0 = c.y + (c.h || c.w || 0) / 2;
+          c.w = Math.max(10, Math.round((c.w || 0) * sFit));
+          c.h = Math.max(10, Math.round((c.h || c.w || 0) * sFit));
+          c.x = Math.round(cx0 - c.w / 2);
+          c.y = Math.round(cy0 - c.h / 2);
+        });
+        it.w = it.l.w; it.h = it.l.h || nh;
+      });
+      cw = 0; ch = 0;
+      items.forEach(function (it) { cw = Math.max(cw, it.w); ch = Math.max(ch, it.h); });
+      cellW = cw + gap; cellH = ch + gap;
+      totalW = n * cellW - gap; totalH = rows * cellH - gap;
+    }
     var bxc = (x0 + x1) / 2, byc = (y0 + y1) / 2;
     var ox = bxc - totalW / 2, oy = byc - totalH / 2;
-    var M = 64;
-    if (totalW <= App.doc.w - M * 2) ox = Math.max(M, Math.min(ox, App.doc.w - M - totalW));
-    if (totalH <= App.doc.h - M * 2) oy = Math.max(M, Math.min(oy, App.doc.h - M - totalH));
+    ox = Math.max(M, Math.min(ox, App.doc.w - M - totalW));
+    oy = Math.max(M, Math.min(oy, App.doc.h - M - totalH));
     items.forEach(function (it, i) {
       var c = i % n, r = Math.floor(i / n);
       it.l.x = Math.round(ox + c * cellW + (cw - it.w) / 2);
@@ -1784,6 +1828,16 @@
     stampBuild();
     var doc = App.loadLocal();
     if (!doc || !doc.layers) doc = CV.skillDocFromItem(CV.SK_SAMPLE);
+    /* 老存档的 style 已经是 skills 版式、但文档还是图层结构 → 直接升级，避免属性面板串味 */
+    try {
+      var st0 = doc.style ? CV.styleById(doc.style) : null;
+      if (st0 && st0.engine === 'skill' && doc.engine !== 'skill') {
+        var up = CV.compose(doc.style, doc.layout, doc.content || CV.defaultContent(), doc.ratio);
+        up.id = doc.id;
+        doc = up;
+        setTimeout(function () { App.toast('旧存档已升级成 skills 版式（文案保留）', 'ok'); }, 700);
+      }
+    } catch (e) { }
     if (!doc.ratio) doc.ratio = 'land';
     /* 版式升级：老存档按当前预设自动重排，避免看到过期布局 */
     var prevPv = doc.pv;
