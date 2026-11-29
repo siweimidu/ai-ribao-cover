@@ -200,6 +200,9 @@
   function syncItems() {
     var host = document.querySelector('#paneContent .skillitems');
     if (!host) return;
+    var n = (App.skillItems || []).length, idx = App.skillItemIndex || 0;
+    if (host._n === n && host._i === idx && host.children.length) return;   /* 没变化就别重画，免得下拉失焦 */
+    host._n = n; host._i = idx;
     host.innerHTML = '';
     var items = App.skillItems;
     if (!items || !items.length) {

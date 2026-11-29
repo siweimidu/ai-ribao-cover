@@ -30,6 +30,7 @@
     }
     if (cb) fontsWait.then(function () { cb(); });
   }
+  CV.skFontsReady = function () { return fontsDone; };
   CV.skEnsureFonts = ensureFonts;
   ensureFonts();
   var KEY_OF = [

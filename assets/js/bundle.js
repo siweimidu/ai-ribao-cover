@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-29T05:52:03.434Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-29T06:16:50.379Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -2868,6 +2868,7 @@ CV.SK = {
     }
     if (cb) fontsWait.then(function () { cb(); });
   }
+  CV.skFontsReady = function () { return fontsDone; };
   CV.skEnsureFonts = ensureFonts;
   ensureFonts();
   var KEY_OF = [
@@ -3982,6 +3983,9 @@ Promise.all([
   function syncItems() {
     var host = document.querySelector('#paneContent .skillitems');
     if (!host) return;
+    var n = (App.skillItems || []).length, idx = App.skillItemIndex || 0;
+    if (host._n === n && host._i === idx && host.children.length) return;   /* 没变化就别重画，免得下拉失焦 */
+    host._n = n; host._i = idx;
     host.innerHTML = '';
     var items = App.skillItems;
     if (!items || !items.length) {
@@ -7859,6 +7863,7 @@ Promise.all([
     if (!it) return;
     App.skillItemIndex = i;
     App.sel = null;
+    App.iconSlot = null;
     CV.skolSel.key = null;
     App.setDoc(CV.skillDocFromItem(it, (it.layout === 'swiss') ? 'swiss2' : 'press'));
     App.toast('已载入 skills 条目 ' + (it.id || ('#' + i)) + '（' + (i + 1) + '/' + items.length + '）', 'ok');

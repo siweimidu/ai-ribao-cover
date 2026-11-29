@@ -1642,6 +1642,7 @@
     if (!it) return;
     App.skillItemIndex = i;
     App.sel = null;
+    App.iconSlot = null;
     CV.skolSel.key = null;
     App.setDoc(CV.skillDocFromItem(it, (it.layout === 'swiss') ? 'swiss2' : 'press'));
     App.toast('已载入 skills 条目 ' + (it.id || ('#' + i)) + '（' + (i + 1) + '/' + items.length + '）', 'ok');

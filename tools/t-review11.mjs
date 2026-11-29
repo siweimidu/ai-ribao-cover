@@ -22,7 +22,9 @@ function attachDefaults(it) {
 }
 
 const items = JSON.parse(fs.readFileSync(path.join(SKILL, 'content', 'review-11.json'), 'utf8'));
-const A = await serve(SKILL), B = await serve('.');
+const SITE_BASE = process.env.SITE_BASE || null;      /* 传了就用线上站点，否则本地 */
+const A = await serve(SKILL), B = SITE_BASE ? { s: { close() { } }, port: 0 } : await serve('.');
+const siteUrl = (p) => (SITE_BASE ? SITE_BASE.replace(/\/$/, '') : 'http://127.0.0.1:' + B.port) + p;
 const b = await launch();
 const dir = path.resolve('out', 'parity', 'review11'); fs.mkdirSync(dir, { recursive: true });
 const rows = [];
@@ -44,7 +46,7 @@ for (const raw of items) {
   const p2 = await b.newPage();
   await p2.setViewport({ width: w, height: h, deviceScaleFactor: 1 });
   await p2.evaluateOnNewDocument(it => { window.__SKILL_ITEM = it; }, raw);
-  await p2.goto('http://127.0.0.1:' + B.port + '/render.html', { waitUntil: 'domcontentloaded' });
+  await p2.goto(siteUrl('/render.html'), { waitUntil: 'domcontentloaded' });
   await p2.waitForFunction('window.__ready === true', { timeout: 25000 }).catch(() => {});
   await new Promise(r => setTimeout(r, 900));
   await p2.screenshot({ path: path.join(dir, raw.id + '-site.png'), clip: { x: 0, y: 0, width: w, height: h } });
@@ -80,4 +82,4 @@ for (let i = 0; i < rows.length; i++) {
     String(s.over).padStart(6) + '   ' + String(s.mean).padStart(5) + '   ' + same + (s.over > 0.5 ? '  <<< 差异' : ''));
 }
 console.log(bad === 0 ? 'REVIEW-11 ALL PIXEL-IDENTICAL' : ('DIFF IN ' + bad + '/' + rows.length));
-await b.close(); A.s.close(); B.s.close(); process.exit(0);
+await b.close(); A.s.close(); try { B.s.close(); } catch (e) { } process.exit(0);

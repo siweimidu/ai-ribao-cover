@@ -32,6 +32,10 @@
     doc = CV.skillDocFromItem(window.__SKILL_ITEM);
   }
   if (!doc) { document.body.textContent = 'no doc'; return; }
+  /* skills 文档：先等字体，再用真字体量一遍字号（否则会按回退字体排错） */
+  if (doc.engine === 'skill' && CV.skEnsureFonts) {
+    await new Promise(function (res) { CV.skEnsureFonts(res); });
+  }
   var host = document.getElementById('stage');
   document.body.style.width = doc.w + 'px';
   document.body.style.height = doc.h + 'px';
