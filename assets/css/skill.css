@@ -49,16 +49,16 @@
 .cv-skill .press-title .halo{fill:#ffffff;stroke:#ffffff;opacity:1;}
 .cv-skill .press-title .shadow{fill:#141414;stroke:#141414;opacity:.28;}
 .cv-skill .press-title .front{fill:#ffc21a;stroke:#151515;paint-order:stroke;}
-.cv-skill .foot{position:absolute;left:76px;bottom:44px;z-index:20;font-family:'MiSans Bold',sans-serif;font-size:22px;letter-spacing:2px;color:#243252;
+.cv-skill .foot{position:absolute;left:76px;bottom:44px;z-index:20;font-family:'MiSans Bold','MiSans Heavy','CV-Heavy',sans-serif;font-size:22px;letter-spacing:2px;color:#243252;
   background:rgba(255,255,255,.72);padding:8px 16px;border-radius:4px;}
 
 /* ---------- swiss layout ---------- */
 .cv-skill.layout-swiss .bg{opacity:.20;filter:saturate(.55) brightness(1.08);}
 .cv-skill .swiss-grad{position:absolute;inset:0;z-index:1;}
-.cv-skill .swiss-brand{position:absolute;left:112px;top:330px;z-index:15;font-family:'MiSans Heavy',sans-serif;font-weight:900;color:#101114;letter-spacing:-3px;line-height:1.02;}
-.cv-skill .swiss-product{position:absolute;left:112px;top:505px;z-index:15;font-family:'MiSans Heavy',sans-serif;font-weight:900;letter-spacing:-3px;line-height:1.02;}
+.cv-skill .swiss-brand{position:absolute;left:112px;top:330px;z-index:15;font-family:'MiSans Heavy','CV-Heavy',sans-serif;font-weight:900;color:#101114;letter-spacing:-3px;line-height:1.02;}
+.cv-skill .swiss-product{position:absolute;left:112px;top:505px;z-index:15;font-family:'MiSans Heavy','CV-Heavy',sans-serif;font-weight:900;letter-spacing:-3px;line-height:1.02;}
 .cv-skill .swiss-rule{position:absolute;left:114px;top:680px;height:26px;border-radius:3px;z-index:14;opacity:.22;}
-.cv-skill .swiss-kicker{position:absolute;left:116px;top:742px;z-index:15;font-family:'MiSans Medium',sans-serif;font-size:30px;letter-spacing:4px;color:#5b6578;}
+.cv-skill .swiss-kicker{position:absolute;left:116px;top:742px;z-index:15;font-family:'MiSans Medium','CV-Noto','CV-Heavy',sans-serif;font-size:30px;letter-spacing:4px;color:#5b6578;}
 
 /* ---------- 9:16 vertical ---------- */
 .cv-skill.ratio-916{width:1080px;height:1920px;}

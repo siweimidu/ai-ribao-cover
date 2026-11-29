@@ -47,6 +47,12 @@ css = css.replace(/(^|\n)([^{}@\/]+)\{/g, (m, lead, sel) => {
 /* html,body 的白底规则对站点没意义，丢掉 */
 css = css.replace(/\.cv-skill-reset\{[^}]*\}/g, '');
 
+/* 字体兜底：站点 cover.css 用 CV-Heavy/CV-Noto 注册了同样的字体文件。
+   万一 Pages 上 'MiSans Heavy' 拉不下来，还能用同一个 TTF 顶上，量出来的字宽完全一致 */
+css = css.replace(/'MiSans Heavy',sans-serif/g, "'MiSans Heavy','CV-Heavy',sans-serif")
+         .replace(/'MiSans Bold',sans-serif/g, "'MiSans Bold','MiSans Heavy','CV-Heavy',sans-serif")
+         .replace(/'MiSans Medium',sans-serif/g, "'MiSans Medium','CV-Noto','CV-Heavy',sans-serif");
+
 /* ---------- 2. 渲染器 ---------- */
 const scriptRaw = (tpl.match(/<script>([\s\S]*?)<\/script>/) || [])[1];
 if (!scriptRaw) die('template.html 里没有 <script>');
