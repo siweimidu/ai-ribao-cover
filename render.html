@@ -3,9 +3,14 @@
 <head>
 <meta charset="utf-8">
 <title>render</title>
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&family=Noto+Serif+SC:wght@400;700;900&family=Archivo+Black&display=swap">
+<!-- 外链字体不阻塞渲染：拉不到就拉倒，不该拖住画布 -->
+<link rel="stylesheet" media="print" onload="this.media='all'" href="https://fonts.googleapis.com/css2?family=Noto+Sans+SC:wght@400;700;900&family=Noto+Serif+SC:wght@400;700;900&family=Archivo+Black&display=swap">
 <link rel="stylesheet" href="assets/css/cover.css">
-<link rel="stylesheet" href="assets/css/skill.css?v=sk1">
+<link rel="stylesheet" href="assets/css/skill.css?v=sk2">
+<!-- 版式字体先抢带宽：迟到会按回退字体量字号，整版就排错了 -->
+<link rel="preload" as="font" type="font/ttf" crossorigin href="assets/font/MiSans-Heavy.ttf">
+<link rel="preload" as="font" type="font/ttf" crossorigin href="assets/font/MiSans-Bold.ttf">
+<link rel="preload" as="font" type="font/ttf" crossorigin href="assets/font/MiSans-Medium.ttf">
 <style>html,body{margin:0;padding:0;background:#fff}#stage{display:block}</style>
 </head>
 <body>
