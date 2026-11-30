@@ -393,7 +393,7 @@
         var sb = find(L, 'sub');
         if (sb) merge(sb, { x: 236, y: 548, w: 380, size: 20, color: '#5a4a3c' });
         var f = find(L, 'foot');
-        if (f) merge(f, { x: 56, y: 668, w: 600, size: 11, color: '#8a7a68' });
+        if (f) merge(f, { x: 56, y: 690, w: 600, size: 11, color: '#8a7a68' });
         var fl = find(L, 'footline');
         if (fl) merge(fl, { opacity: 0 });
         var r = find(L, 'rule');
@@ -659,7 +659,7 @@
         }));
         x.add(CV.S('acc', 'bar', { x: 56, y: 588, w: 92, h: 4, color: t.accent }));
         var ic = find(L, 'icon');
-        if (ic) merge(ic, { x: 744, y: 140, w: 316, h: 316 });
+        if (ic) merge(ic, { x: 752, y: 112, w: 296, h: 296 });
         var ti = find(L, 'title');
         if (ti) merge(ti, { x: 56, y: 172, w: 616, size: 88 });
         var k = find(L, 'kicker');
