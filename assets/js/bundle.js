@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-29T18:47:33.133Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-30T06:53:08.438Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -766,14 +766,17 @@
         x.add(CV.S('shade', 'rect', { x: cw - 44, y: 0, w: 56, h: H, color: 'linear-gradient(to right,rgba(80,64,38,0),rgba(80,64,38,.16))' }));
         x.add(CV.R('tear', tearRaw(54), { x: cw - 6, y: 0, w: 54, h: H }));
         if (cw + 380 < W) {
-          x.add(CV.R('chart', radarHand(), { x: cw + 34, y: 190, w: 236, h: 236, opacity: .95 }));
-          var LW = 112, RX = W - LW - 44;   /* 右内边距 44px，远离画布边缘 */
-          var labs = [['前端', '60.33', cw + 118, 156], ['后端', '55.34', Math.min(cw + 292, RX), 248],
-          ['算法', '79.79', Math.min(cw + 286, RX), 392], ['数据', '69.81', cw + 24, 392], ['研究', '85.07', cw + 118, 500]];
-          labs.forEach(function (l, i) {
-            x.add(CV.T('lb' + i, l[0], { x: l[2], y: l[3], w: 112, size: 15, font: 'hand', color: '#141210', align: 'center' }));
-            x.add(CV.T('lv' + i, l[1], { x: l[2], y: l[3] + 20, w: 112, size: 15, font: 'hand', color: t.accent, align: 'center' }));
-          });
+          /* 手绘多维度评分：数据在图层里，维度/数值都能改（面板里编辑） */
+          x.add(CV.RADAR('chart', {
+            hand: true, seed: 11, rings: 3, max: 100,
+            axes: [
+              { label: '前端', value: 60.33 }, { label: '后端', value: 55.34 }, { label: '算法', value: 79.79 },
+              { label: '数据', value: 69.81 }, { label: '研究', value: 85.07 }, { label: '生态', value: 72.4 }
+            ],
+            color: t.accent, fill: 'none', fillAlpha: 0, grid: 'rgba(20,18,16,.22)',
+            labelColor: '#141210', valueColor: t.accent,
+            labelSize: 56, valueSize: 50, valueItalic: true, font: 'heavy', labelGap: 84
+          }, { x: cw + 44, y: 178, w: 286, h: 286, opacity: .96 }));
         }
         var ti = find(L, 'title');
         if (ti) merge(ti, lay === 'poster' ? { size: 118 } : { x: 46, y: 118, w: cw - 96, size: 118, maxH: 420 });
@@ -2231,6 +2234,13 @@
     var n = Math.max(3, c.axes.length);
     var S = 1000, cx = S / 2, cy = S / 2 + 20, R = 300;
     var max = c.max > 0 ? c.max : 100;
+    /* hand：手绘质感（顶点轻微抖动、墨线细网格、不填充），抖动按 seed 固定，重排不会跳 */
+    var hand = !!c.hand;
+    var _s = c.seed == null ? 7 : c.seed;
+    function jr() { _s = (_s * 9301 + 49297) % 233280; return _s / 233280; }
+    function jit(k) { return hand ? k * (1 + (jr() - 0.5) * 0.06) : k; }
+    var gridCol = hand ? 'rgba(20,18,16,.22)' : c.grid;
+    var gridW = hand ? 1 : 1.6;
     function pt(i, k) {
       var a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
       return [cx + Math.cos(a) * R * k, cy + Math.sin(a) * R * k];
@@ -2240,28 +2250,45 @@
       for (var i = 0; i < n; i++) { var p = pt(i, k); o.push(p[0].toFixed(1) + ',' + p[1].toFixed(1)); }
       return o.join(' ');
     }
+    function jitterPts(list) {
+      return list.map(function (pair) {
+        var xy = String(pair).split(',');
+        var jx = (Number(xy[0]) - cx) * (1 + (jr() - 0.5) * 0.05) + cx;
+        var jy = (Number(xy[1]) - cy) * (1 + (jr() - 0.5) * 0.05) + cy;
+        return jx.toFixed(1) + ',' + jy.toFixed(1);
+      }).join(' ');
+    }
     var s = '<svg viewBox="0 0 ' + S + ' ' + S + '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">';
     /* 网格环 */
     for (var r = c.rings; r >= 1; r--) {
-      s += '<polygon points="' + poly(r / c.rings) + '" fill="none" stroke="' + c.grid + '" stroke-width="1.6"/>';
+      var gk = hand ? (r / c.rings) : (r / c.rings);
+      var gp = [];
+      for (var gi = 0; gi < n; gi++) { var gq = pt(gi, gk); gp.push(gq[0].toFixed(1) + ',' + gq[1].toFixed(1)); }
+      s += '<polygon points="' + (hand ? jitterPts(gp) : gp.join(' ')) + '" fill="none" stroke="' + gridCol + '" stroke-width="' + gridW + '"/>';
     }
     /* 轴线 */
     for (var i = 0; i < n; i++) {
       var p = pt(i, 1);
-      s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) + '" stroke="' + c.grid + '" stroke-width="1.6"/>';
+      s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) + '" stroke="' + gridCol + '" stroke-width="' + gridW + '"/>';
     }
     /* 数据多边形 */
     var dp = [];
     for (var i2 = 0; i2 < n; i2++) {
       var v = Math.max(0, Math.min(max, Number(c.axes[i2].value) || 0));
-      var q = pt(i2, v / max);
+      var q = pt(i2, hand ? jit(v / max) : (v / max));
       dp.push(q[0].toFixed(1) + ',' + q[1].toFixed(1));
     }
-    s += '<polygon points="' + dp.join(' ') + '" fill="' + c.fill + '" fill-opacity="' + c.fillAlpha + '" stroke="' + c.color + '" stroke-width="6" stroke-linejoin="round"/>';
+    if (hand) {
+      s += '<polygon points="' + dp.join(' ') + '" fill="' + (c.fill || 'none') + '" fill-opacity="' + (c.fillAlpha || 0) +
+        '" stroke="' + c.color + '" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    } else {
+      s += '<polygon points="' + dp.join(' ') + '" fill="' + c.fill + '" fill-opacity="' + c.fillAlpha + '" stroke="' + c.color + '" stroke-width="6" stroke-linejoin="round"/>';
+    }
     /* 标签与数值 */
-    for (var i3 = 0; i3 < n; i3++) {
+    for (var i3 = 0; i3 < n && c.showAxisLabels !== false; i3++) {
       var a3 = -Math.PI / 2 + (i3 * 2 * Math.PI) / n;
-      var lx = cx + Math.cos(a3) * (R + 120), ly = cy + Math.sin(a3) * (R + 110);
+      var LG = (c.labelGap == null ? 120 : c.labelGap);
+      var lx = cx + Math.cos(a3) * (R + LG), ly = cy + Math.sin(a3) * (R + LG - 10);
       var anchor = Math.abs(Math.cos(a3)) < 0.25 ? 'middle' : (Math.cos(a3) > 0 ? 'start' : 'end');
       var dy = Math.sin(a3) < -0.5 ? -60 : (Math.sin(a3) > 0.5 ? 70 : 0);
       s += '<text x="' + lx.toFixed(1) + '" y="' + (ly + dy).toFixed(1) + '" text-anchor="' + anchor + '" ' +
@@ -3231,11 +3258,19 @@ CV.SK = {
       x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top);
       x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom);
     }
-    add(el);
+    /* 有子孙就按子孙的外框算（SVG 标题/报头的 svg 盒子比字形宽得多，
+       直接用自己的盒子会出现「框很长、字只占一半」）；没有子孙才用自己的 */
+    var counted = 0;
     if (el.querySelectorAll) {
       var kids = el.querySelectorAll('*');
-      for (var i = 0; i < kids.length; i++) add(kids[i]);
+      for (var i = 0; i < kids.length; i++) {
+        var kr = kids[i].getBoundingClientRect();
+        if (!kr.width && !kr.height) continue;
+        add(kids[i]);
+        counted++;
+      }
     }
+    if (!counted) add(el);
     if (!isFinite(x0)) return null;
     return { x: (x0 - b.left) * sx, y: (y0 - b.top) * sy, w: (x1 - x0) * sx, h: (y1 - y0) * sy };
   };
@@ -3496,7 +3531,7 @@ CV.SK = {
       /* 先看是不是在拽四角（缩放），再谈选择/拖动 */
       var selK = (CV.skolSel && CV.skolSel.key) || null;
       if (selK) {
-        var corner = CV.skCornerHit(e.clientX, e.clientY, selK, 13);
+        var corner = CV.skCornerHit(e.clientX, e.clientY, selK, 22);
         if (corner) { e.preventDefault(); e.stopPropagation(); CV.skScaleStart(e, selK, corner); return; }
       }
       /* 单击选，400ms 内连点同一块＝双击改字（比 dblclick 事件可靠，触摸也生效） */
@@ -5157,9 +5192,11 @@ Promise.all([
 
     c.axes.forEach(function (ax, i) {
       var row = el('div', 'field');
-      row.style.display = 'flex';
-      row.style.gap = '6px';
-      row.style.alignItems = 'center';
+      /* 第一行：维度名 + 数值（可手输）+ 删除这一维 */
+      var top = el('div');
+      top.style.display = 'flex';
+      top.style.gap = '6px';
+      top.style.alignItems = 'center';
       var li = document.createElement('input');
       li.type = 'text'; li.value = ax.label;
       li.style.flex = '1';
@@ -5167,12 +5204,62 @@ Promise.all([
       li.addEventListener('change', function () { App.commit(); });
       var vi = document.createElement('input');
       vi.type = 'number'; vi.step = '0.01'; vi.value = ax.value;
-      vi.style.width = '78px';
-      vi.addEventListener('input', function () { ax.value = parseFloat(vi.value) || 0; App.radarLive && App.radarLive(l); });
+      vi.style.width = '76px';
+      vi.addEventListener('input', function () {
+        ax.value = parseFloat(vi.value) || 0;
+        if (sl) sl.value = ax.value;
+        App.radarLive && App.radarLive(l);
+      });
       vi.addEventListener('change', function () { App.commit(); });
-      row.appendChild(li); row.appendChild(vi);
+      var del = el('button', 'btn sm', '×');
+      del.type = 'button';
+      del.title = '删掉这一维';
+      del.style.width = '26px';
+      del.addEventListener('click', function () {
+        if ((c.axes || []).length <= 3) { App.toast('至少保留 3 个维度', 'err'); return; }
+        c.axes.splice(i, 1);
+        App.apply(); App.commit(); Panels.syncInspector();
+      });
+      top.appendChild(li); top.appendChild(vi); top.appendChild(del);
+      row.appendChild(top);
+      /* 第二行：数值滑杆（0..max） */
+      var wr = el('div', 'slider');
+      var sl = document.createElement('input');
+      sl.type = 'range'; sl.min = 0; sl.max = c.max || 100; sl.step = 0.5; sl.value = ax.value;
+      var vv = el('span', 'val', String(ax.value));
+      sl.addEventListener('input', function () {
+        ax.value = parseFloat(sl.value) || 0;
+        vv.textContent = String(ax.value);
+        vi.value = ax.value;
+        App.radarLive && App.radarLive(l);
+      });
+      sl.addEventListener('change', function () { App.commit(); });
+      wr.appendChild(sl); wr.appendChild(vv);
+      row.appendChild(wr);
       gb.appendChild(row);
     });
+
+    /* 维度增删 + 手绘质感 */
+    var addRow = el('div');
+    addRow.style.cssText = 'display:flex;gap:6px;margin:6px 0 2px';
+    var addB = el('button', 'btn sm', '＋ 加一维');
+    addB.type = 'button';
+    addB.style.flex = '1';
+    addB.addEventListener('click', function () {
+      if ((c.axes || []).length >= 9) { App.toast('最多 9 维', 'err'); return; }
+      c.axes.push({ label: '维度' + (c.axes.length + 1), value: Math.round((c.max || 100) * 0.6) });
+      App.apply(); App.commit(); Panels.syncInspector();
+    });
+    addRow.appendChild(addB);
+    var handWrap = el('label');
+    handWrap.style.cssText = 'display:flex;align-items:center;gap:5px;font-size:11.5px';
+    var handIn = document.createElement('input');
+    handIn.type = 'checkbox'; handIn.checked = !!c.hand;
+    handIn.addEventListener('change', function () { c.hand = handIn.checked; App.apply(); App.commit(); });
+    handWrap.appendChild(handIn);
+    handWrap.appendChild(el('span', null, '手绘质感'));
+    addRow.appendChild(handWrap);
+    gb.appendChild(addRow);
 
     var fm = el('div', 'field');
     fm.style.marginTop = '10px';
@@ -6733,9 +6820,13 @@ Promise.all([
     App.pushHist();
     App.apply();
   };
+  var CONTENT_ROLES = ['series', 'kicker', 'date', 'title', 'sub', 'foot'];
+  /* 文案真源 = doc.content；图层里同名的文字只在 content 缺这一项时兜底。
+     （以前是「图层反向覆盖 content」，装饰层一多就会把 series/date 写串，越换风格越乱） */
   App.content = function () {
     var c = JSON.parse(JSON.stringify(App.doc.content || CV.defaultContent()));
-    ['series', 'kicker', 'date', 'title', 'sub', 'foot'].forEach(function (role) {
+    CONTENT_ROLES.forEach(function (role) {
+      if (c[role] != null && String(c[role]).trim() !== '') return;
       var l = null;
       App.doc.layers.forEach(function (x) { if (x.role === role && !l) l = x; });
       if (l) c[role] = l.text;
@@ -6769,11 +6860,9 @@ Promise.all([
     }
     App.toast('画幅：' + RT.name + ' · ' + RT.w + '×' + RT.h, 'ok');
   };
-  App.recompose = function (opts) {   /* pressDefaultBg */
-    try {
-      var want = (opts && opts.style) || (App.doc && App.doc.style);
-      if (want === 'press' && App.doc && !App.doc.bgPattern) App.doc.bgPattern = 'skeuomorphism';
-    } catch (e) { }
+  App.recompose = function (opts) {
+    /* 旧代码在这里给 press 塞过 bgPattern=skeuomorphism，skills 版式会被那层拟物底纹盖住，
+       已经删掉：press 的底纹由 skills 真源自己画 */
     opts = opts || {};
     var content = opts.content || App.content();
     var keep = App.doc.layers.filter(function (l) { return l.type === 'image' && l.role === 'bg'; });
@@ -7115,9 +7204,26 @@ Promise.all([
       box.className = 'sel' + (l.id === App.sel ? '' : ' secondary');
       box.style.left = el2.offsetLeft + 'px';
       box.style.top = el2.offsetTop + 'px';
-      /* 文字可能溢出自身盒子（nowrap / 描边），选框要按真实占位来，别只按 offsetWidth */
-      box.style.width = Math.max(el2.offsetWidth, el2.scrollWidth) + 'px';
-      box.style.height = Math.max(el2.offsetHeight, el2.scrollHeight) + 'px';
+      /* 文字按字形实际外框（Range）贴合：l.w 是排版宽度，常常比字宽很多 */
+      var bw = Math.max(el2.offsetWidth, el2.scrollWidth), bh = Math.max(el2.offsetHeight, el2.scrollHeight);
+      if (l.type === 'text') {
+        try {
+          var rg = document.createRange();
+          rg.selectNodeContents(el2);
+          var ir = rg.getBoundingClientRect();
+          if (ir.width > 0) {
+            var er = el2.getBoundingClientRect();
+            var z = (stageScale && stageScale()) || 1;
+            var pad = 10;
+            box.style.left = Math.round((el2.offsetLeft + (ir.left - er.left) / z - pad)) + 'px';
+            box.style.top = Math.round((el2.offsetTop + (ir.top - er.top) / z - pad * 0.5)) + 'px';
+            bw = ir.width / z + pad * 2;
+            bh = ir.height / z + pad;
+          }
+        } catch (e) { }
+      }
+      box.style.width = bw + 'px';
+      box.style.height = bh + 'px';
       if (l.rot) box.style.transform = 'rotate(' + l.rot + 'deg)';
       if (l.id === App.sel) {
         var tag = document.createElement('div');
@@ -7515,6 +7621,10 @@ Promise.all([
       var t = serializeRich(el);
       if (save && t !== l.text) {
         l.text = t;
+        if (CONTENT_ROLES.indexOf(l.role) > -1) {
+          App.doc.content = App.doc.content || {};
+          App.doc.content[l.role] = t;
+        }
         App.apply(); App.commit();
       } else App.apply();
     }
@@ -7942,6 +8052,10 @@ Promise.all([
   App.updateSel = function (patch) {
     var l = App.selLayer(); if (!l) return;
     for (var k in patch) l[k] = patch[k];
+    if (patch && patch.text != null && CONTENT_ROLES.indexOf(l.role) > -1) {
+      App.doc.content = App.doc.content || {};
+      App.doc.content[l.role] = patch.text;
+    }
     var el = App.map[l.id];
     if (el) CV.applyLayer(el, l, App.doc);
     App.apply();

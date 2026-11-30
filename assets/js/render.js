@@ -197,6 +197,13 @@
     var n = Math.max(3, c.axes.length);
     var S = 1000, cx = S / 2, cy = S / 2 + 20, R = 300;
     var max = c.max > 0 ? c.max : 100;
+    /* hand：手绘质感（顶点轻微抖动、墨线细网格、不填充），抖动按 seed 固定，重排不会跳 */
+    var hand = !!c.hand;
+    var _s = c.seed == null ? 7 : c.seed;
+    function jr() { _s = (_s * 9301 + 49297) % 233280; return _s / 233280; }
+    function jit(k) { return hand ? k * (1 + (jr() - 0.5) * 0.06) : k; }
+    var gridCol = hand ? 'rgba(20,18,16,.22)' : c.grid;
+    var gridW = hand ? 1 : 1.6;
     function pt(i, k) {
       var a = -Math.PI / 2 + (i * 2 * Math.PI) / n;
       return [cx + Math.cos(a) * R * k, cy + Math.sin(a) * R * k];
@@ -206,28 +213,45 @@
       for (var i = 0; i < n; i++) { var p = pt(i, k); o.push(p[0].toFixed(1) + ',' + p[1].toFixed(1)); }
       return o.join(' ');
     }
+    function jitterPts(list) {
+      return list.map(function (pair) {
+        var xy = String(pair).split(',');
+        var jx = (Number(xy[0]) - cx) * (1 + (jr() - 0.5) * 0.05) + cx;
+        var jy = (Number(xy[1]) - cy) * (1 + (jr() - 0.5) * 0.05) + cy;
+        return jx.toFixed(1) + ',' + jy.toFixed(1);
+      }).join(' ');
+    }
     var s = '<svg viewBox="0 0 ' + S + ' ' + S + '" width="100%" height="100%" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg">';
     /* 网格环 */
     for (var r = c.rings; r >= 1; r--) {
-      s += '<polygon points="' + poly(r / c.rings) + '" fill="none" stroke="' + c.grid + '" stroke-width="1.6"/>';
+      var gk = hand ? (r / c.rings) : (r / c.rings);
+      var gp = [];
+      for (var gi = 0; gi < n; gi++) { var gq = pt(gi, gk); gp.push(gq[0].toFixed(1) + ',' + gq[1].toFixed(1)); }
+      s += '<polygon points="' + (hand ? jitterPts(gp) : gp.join(' ')) + '" fill="none" stroke="' + gridCol + '" stroke-width="' + gridW + '"/>';
     }
     /* 轴线 */
     for (var i = 0; i < n; i++) {
       var p = pt(i, 1);
-      s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) + '" stroke="' + c.grid + '" stroke-width="1.6"/>';
+      s += '<line x1="' + cx + '" y1="' + cy + '" x2="' + p[0].toFixed(1) + '" y2="' + p[1].toFixed(1) + '" stroke="' + gridCol + '" stroke-width="' + gridW + '"/>';
     }
     /* 数据多边形 */
     var dp = [];
     for (var i2 = 0; i2 < n; i2++) {
       var v = Math.max(0, Math.min(max, Number(c.axes[i2].value) || 0));
-      var q = pt(i2, v / max);
+      var q = pt(i2, hand ? jit(v / max) : (v / max));
       dp.push(q[0].toFixed(1) + ',' + q[1].toFixed(1));
     }
-    s += '<polygon points="' + dp.join(' ') + '" fill="' + c.fill + '" fill-opacity="' + c.fillAlpha + '" stroke="' + c.color + '" stroke-width="6" stroke-linejoin="round"/>';
+    if (hand) {
+      s += '<polygon points="' + dp.join(' ') + '" fill="' + (c.fill || 'none') + '" fill-opacity="' + (c.fillAlpha || 0) +
+        '" stroke="' + c.color + '" stroke-width="5.5" stroke-linejoin="round" stroke-linecap="round"/>';
+    } else {
+      s += '<polygon points="' + dp.join(' ') + '" fill="' + c.fill + '" fill-opacity="' + c.fillAlpha + '" stroke="' + c.color + '" stroke-width="6" stroke-linejoin="round"/>';
+    }
     /* 标签与数值 */
-    for (var i3 = 0; i3 < n; i3++) {
+    for (var i3 = 0; i3 < n && c.showAxisLabels !== false; i3++) {
       var a3 = -Math.PI / 2 + (i3 * 2 * Math.PI) / n;
-      var lx = cx + Math.cos(a3) * (R + 120), ly = cy + Math.sin(a3) * (R + 110);
+      var LG = (c.labelGap == null ? 120 : c.labelGap);
+      var lx = cx + Math.cos(a3) * (R + LG), ly = cy + Math.sin(a3) * (R + LG - 10);
       var anchor = Math.abs(Math.cos(a3)) < 0.25 ? 'middle' : (Math.cos(a3) > 0 ? 'start' : 'end');
       var dy = Math.sin(a3) < -0.5 ? -60 : (Math.sin(a3) > 0.5 ? 70 : 0);
       s += '<text x="' + lx.toFixed(1) + '" y="' + (ly + dy).toFixed(1) + '" text-anchor="' + anchor + '" ' +

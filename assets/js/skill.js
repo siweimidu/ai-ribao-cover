@@ -370,11 +370,19 @@
       x0 = Math.min(x0, r.left); y0 = Math.min(y0, r.top);
       x1 = Math.max(x1, r.right); y1 = Math.max(y1, r.bottom);
     }
-    add(el);
+    /* 有子孙就按子孙的外框算（SVG 标题/报头的 svg 盒子比字形宽得多，
+       直接用自己的盒子会出现「框很长、字只占一半」）；没有子孙才用自己的 */
+    var counted = 0;
     if (el.querySelectorAll) {
       var kids = el.querySelectorAll('*');
-      for (var i = 0; i < kids.length; i++) add(kids[i]);
+      for (var i = 0; i < kids.length; i++) {
+        var kr = kids[i].getBoundingClientRect();
+        if (!kr.width && !kr.height) continue;
+        add(kids[i]);
+        counted++;
+      }
     }
+    if (!counted) add(el);
     if (!isFinite(x0)) return null;
     return { x: (x0 - b.left) * sx, y: (y0 - b.top) * sy, w: (x1 - x0) * sx, h: (y1 - y0) * sy };
   };
@@ -635,7 +643,7 @@
       /* 先看是不是在拽四角（缩放），再谈选择/拖动 */
       var selK = (CV.skolSel && CV.skolSel.key) || null;
       if (selK) {
-        var corner = CV.skCornerHit(e.clientX, e.clientY, selK, 13);
+        var corner = CV.skCornerHit(e.clientX, e.clientY, selK, 22);
         if (corner) { e.preventDefault(); e.stopPropagation(); CV.skScaleStart(e, selK, corner); return; }
       }
       /* 单击选，400ms 内连点同一块＝双击改字（比 dblclick 事件可靠，触摸也生效） */

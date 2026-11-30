@@ -1128,9 +1128,11 @@
 
     c.axes.forEach(function (ax, i) {
       var row = el('div', 'field');
-      row.style.display = 'flex';
-      row.style.gap = '6px';
-      row.style.alignItems = 'center';
+      /* 第一行：维度名 + 数值（可手输）+ 删除这一维 */
+      var top = el('div');
+      top.style.display = 'flex';
+      top.style.gap = '6px';
+      top.style.alignItems = 'center';
       var li = document.createElement('input');
       li.type = 'text'; li.value = ax.label;
       li.style.flex = '1';
@@ -1138,12 +1140,62 @@
       li.addEventListener('change', function () { App.commit(); });
       var vi = document.createElement('input');
       vi.type = 'number'; vi.step = '0.01'; vi.value = ax.value;
-      vi.style.width = '78px';
-      vi.addEventListener('input', function () { ax.value = parseFloat(vi.value) || 0; App.radarLive && App.radarLive(l); });
+      vi.style.width = '76px';
+      vi.addEventListener('input', function () {
+        ax.value = parseFloat(vi.value) || 0;
+        if (sl) sl.value = ax.value;
+        App.radarLive && App.radarLive(l);
+      });
       vi.addEventListener('change', function () { App.commit(); });
-      row.appendChild(li); row.appendChild(vi);
+      var del = el('button', 'btn sm', '×');
+      del.type = 'button';
+      del.title = '删掉这一维';
+      del.style.width = '26px';
+      del.addEventListener('click', function () {
+        if ((c.axes || []).length <= 3) { App.toast('至少保留 3 个维度', 'err'); return; }
+        c.axes.splice(i, 1);
+        App.apply(); App.commit(); Panels.syncInspector();
+      });
+      top.appendChild(li); top.appendChild(vi); top.appendChild(del);
+      row.appendChild(top);
+      /* 第二行：数值滑杆（0..max） */
+      var wr = el('div', 'slider');
+      var sl = document.createElement('input');
+      sl.type = 'range'; sl.min = 0; sl.max = c.max || 100; sl.step = 0.5; sl.value = ax.value;
+      var vv = el('span', 'val', String(ax.value));
+      sl.addEventListener('input', function () {
+        ax.value = parseFloat(sl.value) || 0;
+        vv.textContent = String(ax.value);
+        vi.value = ax.value;
+        App.radarLive && App.radarLive(l);
+      });
+      sl.addEventListener('change', function () { App.commit(); });
+      wr.appendChild(sl); wr.appendChild(vv);
+      row.appendChild(wr);
       gb.appendChild(row);
     });
+
+    /* 维度增删 + 手绘质感 */
+    var addRow = el('div');
+    addRow.style.cssText = 'display:flex;gap:6px;margin:6px 0 2px';
+    var addB = el('button', 'btn sm', '＋ 加一维');
+    addB.type = 'button';
+    addB.style.flex = '1';
+    addB.addEventListener('click', function () {
+      if ((c.axes || []).length >= 9) { App.toast('最多 9 维', 'err'); return; }
+      c.axes.push({ label: '维度' + (c.axes.length + 1), value: Math.round((c.max || 100) * 0.6) });
+      App.apply(); App.commit(); Panels.syncInspector();
+    });
+    addRow.appendChild(addB);
+    var handWrap = el('label');
+    handWrap.style.cssText = 'display:flex;align-items:center;gap:5px;font-size:11.5px';
+    var handIn = document.createElement('input');
+    handIn.type = 'checkbox'; handIn.checked = !!c.hand;
+    handIn.addEventListener('change', function () { c.hand = handIn.checked; App.apply(); App.commit(); });
+    handWrap.appendChild(handIn);
+    handWrap.appendChild(el('span', null, '手绘质感'));
+    addRow.appendChild(handWrap);
+    gb.appendChild(addRow);
 
     var fm = el('div', 'field');
     fm.style.marginTop = '10px';

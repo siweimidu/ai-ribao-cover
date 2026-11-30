@@ -178,9 +178,13 @@
     App.pushHist();
     App.apply();
   };
+  var CONTENT_ROLES = ['series', 'kicker', 'date', 'title', 'sub', 'foot'];
+  /* 文案真源 = doc.content；图层里同名的文字只在 content 缺这一项时兜底。
+     （以前是「图层反向覆盖 content」，装饰层一多就会把 series/date 写串，越换风格越乱） */
   App.content = function () {
     var c = JSON.parse(JSON.stringify(App.doc.content || CV.defaultContent()));
-    ['series', 'kicker', 'date', 'title', 'sub', 'foot'].forEach(function (role) {
+    CONTENT_ROLES.forEach(function (role) {
+      if (c[role] != null && String(c[role]).trim() !== '') return;
       var l = null;
       App.doc.layers.forEach(function (x) { if (x.role === role && !l) l = x; });
       if (l) c[role] = l.text;
@@ -214,11 +218,9 @@
     }
     App.toast('画幅：' + RT.name + ' · ' + RT.w + '×' + RT.h, 'ok');
   };
-  App.recompose = function (opts) {   /* pressDefaultBg */
-    try {
-      var want = (opts && opts.style) || (App.doc && App.doc.style);
-      if (want === 'press' && App.doc && !App.doc.bgPattern) App.doc.bgPattern = 'skeuomorphism';
-    } catch (e) { }
+  App.recompose = function (opts) {
+    /* 旧代码在这里给 press 塞过 bgPattern=skeuomorphism，skills 版式会被那层拟物底纹盖住，
+       已经删掉：press 的底纹由 skills 真源自己画 */
     opts = opts || {};
     var content = opts.content || App.content();
     var keep = App.doc.layers.filter(function (l) { return l.type === 'image' && l.role === 'bg'; });
@@ -560,9 +562,26 @@
       box.className = 'sel' + (l.id === App.sel ? '' : ' secondary');
       box.style.left = el2.offsetLeft + 'px';
       box.style.top = el2.offsetTop + 'px';
-      /* 文字可能溢出自身盒子（nowrap / 描边），选框要按真实占位来，别只按 offsetWidth */
-      box.style.width = Math.max(el2.offsetWidth, el2.scrollWidth) + 'px';
-      box.style.height = Math.max(el2.offsetHeight, el2.scrollHeight) + 'px';
+      /* 文字按字形实际外框（Range）贴合：l.w 是排版宽度，常常比字宽很多 */
+      var bw = Math.max(el2.offsetWidth, el2.scrollWidth), bh = Math.max(el2.offsetHeight, el2.scrollHeight);
+      if (l.type === 'text') {
+        try {
+          var rg = document.createRange();
+          rg.selectNodeContents(el2);
+          var ir = rg.getBoundingClientRect();
+          if (ir.width > 0) {
+            var er = el2.getBoundingClientRect();
+            var z = (stageScale && stageScale()) || 1;
+            var pad = 10;
+            box.style.left = Math.round((el2.offsetLeft + (ir.left - er.left) / z - pad)) + 'px';
+            box.style.top = Math.round((el2.offsetTop + (ir.top - er.top) / z - pad * 0.5)) + 'px';
+            bw = ir.width / z + pad * 2;
+            bh = ir.height / z + pad;
+          }
+        } catch (e) { }
+      }
+      box.style.width = bw + 'px';
+      box.style.height = bh + 'px';
       if (l.rot) box.style.transform = 'rotate(' + l.rot + 'deg)';
       if (l.id === App.sel) {
         var tag = document.createElement('div');
@@ -960,6 +979,10 @@
       var t = serializeRich(el);
       if (save && t !== l.text) {
         l.text = t;
+        if (CONTENT_ROLES.indexOf(l.role) > -1) {
+          App.doc.content = App.doc.content || {};
+          App.doc.content[l.role] = t;
+        }
         App.apply(); App.commit();
       } else App.apply();
     }
@@ -1387,6 +1410,10 @@
   App.updateSel = function (patch) {
     var l = App.selLayer(); if (!l) return;
     for (var k in patch) l[k] = patch[k];
+    if (patch && patch.text != null && CONTENT_ROLES.indexOf(l.role) > -1) {
+      App.doc.content = App.doc.content || {};
+      App.doc.content[l.role] = patch.text;
+    }
     var el = App.map[l.id];
     if (el) CV.applyLayer(el, l, App.doc);
     App.apply();

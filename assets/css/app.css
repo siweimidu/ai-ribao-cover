@@ -506,3 +506,33 @@ label.seclabel .hint{float:right;font-family:var(--font-mono);font-size:10.5px;f
 .topbar .btn,.topbar .btn.primary,.topbar .btn.icon{height:31px;margin-top:0;border-radius:9px;font-size:12.5px}
 .topbar .btn{padding:0 12px}
 .topbar .btn.icon{width:31px;padding:0}
+/* ==========================================================================
+   UI 精修 2：属性面板的标签/提示排版（原来 label 与 hint 挤在一行）
+   ========================================================================== */
+.panel.right .pane .field{margin-bottom:14px}
+.panel.right .pane .field > label{
+  display:flex;flex-wrap:wrap;align-items:baseline;gap:2px 8px;
+  font-size:12px;font-weight:650;line-height:1.5;letter-spacing:.01em;
+  color:var(--secondary-foreground);margin-bottom:7px
+}
+.panel.right .pane .field > label > span:first-child{white-space:nowrap}
+.panel.right .pane .field > label .hint{
+  flex:1 1 100%;order:9;background:none;padding:0;border-radius:0;
+  font-family:inherit;font-size:11px;font-weight:500;line-height:1.55;
+  color:var(--muted-foreground);opacity:1;letter-spacing:0
+}
+.panel.right .pane .field > label .val{
+  background:var(--accent);padding:1px 7px;border-radius:6px;
+  font-family:var(--font-mono);font-size:11px;font-weight:650;color:var(--primary)
+}
+.panel.right .pane .field + .field{margin-top:2px}
+.panel.right .pane .group{margin-bottom:6px;padding:16px 0 14px}
+.panel.right .pane .note{font-size:11.5px;line-height:1.7}
+/* 数量控制行：减号 / 滑轨 / 数值 / 加号 */
+.sk-count{display:flex;align-items:center;gap:8px}
+.sk-count input[type=range]{flex:1}
+.sk-count .val{min-width:34px;text-align:center}
+.sk-count .btn{width:30px;height:26px;padding:0;justify-content:center}
+/* 图标槽位行 */
+.sk-slots{gap:6px}
+.sk-slot{width:36px;height:36px}

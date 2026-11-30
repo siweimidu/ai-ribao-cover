@@ -536,14 +536,17 @@
         x.add(CV.S('shade', 'rect', { x: cw - 44, y: 0, w: 56, h: H, color: 'linear-gradient(to right,rgba(80,64,38,0),rgba(80,64,38,.16))' }));
         x.add(CV.R('tear', tearRaw(54), { x: cw - 6, y: 0, w: 54, h: H }));
         if (cw + 380 < W) {
-          x.add(CV.R('chart', radarHand(), { x: cw + 34, y: 190, w: 236, h: 236, opacity: .95 }));
-          var LW = 112, RX = W - LW - 44;   /* 右内边距 44px，远离画布边缘 */
-          var labs = [['前端', '60.33', cw + 118, 156], ['后端', '55.34', Math.min(cw + 292, RX), 248],
-          ['算法', '79.79', Math.min(cw + 286, RX), 392], ['数据', '69.81', cw + 24, 392], ['研究', '85.07', cw + 118, 500]];
-          labs.forEach(function (l, i) {
-            x.add(CV.T('lb' + i, l[0], { x: l[2], y: l[3], w: 112, size: 15, font: 'hand', color: '#141210', align: 'center' }));
-            x.add(CV.T('lv' + i, l[1], { x: l[2], y: l[3] + 20, w: 112, size: 15, font: 'hand', color: t.accent, align: 'center' }));
-          });
+          /* 手绘多维度评分：数据在图层里，维度/数值都能改（面板里编辑） */
+          x.add(CV.RADAR('chart', {
+            hand: true, seed: 11, rings: 3, max: 100,
+            axes: [
+              { label: '前端', value: 60.33 }, { label: '后端', value: 55.34 }, { label: '算法', value: 79.79 },
+              { label: '数据', value: 69.81 }, { label: '研究', value: 85.07 }, { label: '生态', value: 72.4 }
+            ],
+            color: t.accent, fill: 'none', fillAlpha: 0, grid: 'rgba(20,18,16,.22)',
+            labelColor: '#141210', valueColor: t.accent,
+            labelSize: 56, valueSize: 50, valueItalic: true, font: 'heavy', labelGap: 84
+          }, { x: cw + 44, y: 178, w: 286, h: 286, opacity: .96 }));
         }
         var ti = find(L, 'title');
         if (ti) merge(ti, lay === 'poster' ? { size: 118 } : { x: 46, y: 118, w: cw - 96, size: 118, maxH: 420 });
