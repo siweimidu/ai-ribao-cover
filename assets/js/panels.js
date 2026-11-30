@@ -1252,10 +1252,60 @@
     return out;
   }
 
+  /* 圆阵：数量 + 槽位（与「极简圆阵」同一套参数，图层风格也用这一套） */
+  function matrixCountRow() {
+    var icons = App.doc.layers.filter(function (l) { return l.type === 'icon' && !l.hidden; });
+    var n = icons.length;
+    var wrap = el('div', 'sk-count');
+    var minus = el('button', 'btn sm', '−');
+    minus.type = 'button';
+    minus.addEventListener('click', function () { App.clusterSetCount(n - 1); });
+    var sl = slider(n, 1, 9, 1, function (v) { App.clusterSetCount(v); }, function (v) { return v + ' 个'; });
+    var inp = sl.querySelector('input'), val = sl.querySelector('.val');
+    if (inp) inp.style.flex = '1';
+    var plus = el('button', 'btn sm', '＋');
+    plus.type = 'button';
+    plus.addEventListener('click', function () { App.clusterSetCount(n + 1); });
+    wrap.appendChild(minus);
+    if (inp) wrap.appendChild(inp);
+    if (val) wrap.appendChild(val);
+    wrap.appendChild(plus);
+    return rowField('图标数量', wrap, '含主图标 · 拖滑块或点 − / ＋');
+  }
+
+  function matrixChips() {
+    var icons = App.doc.layers.filter(function (l) { return l.type === 'icon' && !l.hidden; });
+    var wrap = el('div', 'sk-slots');
+    icons.forEach(function (l) {
+      var b = el('button', 'sk-slot' + (App.sel === l.id ? ' on' : ''));
+      b.type = 'button';
+      b.title = String(l.icon || '') + '（点选 · 右键删掉这一枚）';
+      try {
+        var img = document.createElement('img');
+        img.src = CV.iconSrc(l.icon);
+        b.appendChild(img);
+      } catch (e) { b.textContent = '◉'; }
+      b.addEventListener('click', function () { App.select(l.id); });
+      b.addEventListener('contextmenu', function (e) { e.preventDefault(); App.clusterRemove(l.id); });
+      wrap.appendChild(b);
+    });
+    var add = el('button', 'sk-slot sk-slot-add');
+    add.type = 'button';
+    add.textContent = '+';
+    add.title = '再加一枚';
+    add.addEventListener('click', function () { App.clusterSetCount(icons.length + 1); });
+    wrap.appendChild(add);
+    return rowField('圆阵图标', wrap, '点一枚就选中它；右键删；＋ 加一枚');
+  }
+
   function clusterTools() {
     var out = [];
     var c = App.__cluster;
     var gb = el('div');
+    if (App.doc.layers.some(function (l) { return l.type === 'icon' && !l.hidden; })) {
+      gb.appendChild(matrixCountRow());
+      gb.appendChild(matrixChips());
+    }
     var tipn = el('p', 'empty', c ? ('当前 ' + c.cols + ' × ' + c.rows + '，直径 ' + Math.round(c.d) + 'px') : '先选图标，点一个网格即可排布');
     tipn.style.padding = '0 0 8px';
     gb.appendChild(tipn);
@@ -1328,7 +1378,7 @@
     });
     tl.appendChild(sw);
     gb.appendChild(tl);
-    out.push(group('圆阵排列', gb));
+    out.push(group('圆阵', gb));
     return out;
   }
 
@@ -1710,9 +1760,9 @@
       var mk = el('div', 'note');
       mk.innerHTML = '<b>快捷键</b>：方向键微调 · Shift+方向 10px · Ctrl+Z 撤销 · Ctrl+D 复制 · Ctrl+S 出图 · [ ] 调字号 · Esc 取消选择';
       p.appendChild(mk);
-      /* 未选中时也保留对齐 / 网格排列：没有选择就作用于全部图层 */
-      selectionTools({ rot: 0 }).forEach(function (g) { p.appendChild(g); });
+      /* 未选中时：圆阵参数放最前（和极简圆阵一致），再是对齐与网格 */
       clusterTools().forEach(function (g) { p.appendChild(g); });
+      selectionTools({ rot: 0 }).forEach(function (g) { p.appendChild(g); });
       if (l && l.type === 'radar') radarTools(l).forEach(function (g) { p.appendChild(g); });
       return;
     }

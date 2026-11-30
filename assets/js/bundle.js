@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-30T06:53:08.438Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-30T08:32:16.282Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -5316,10 +5316,60 @@ Promise.all([
     return out;
   }
 
+  /* 圆阵：数量 + 槽位（与「极简圆阵」同一套参数，图层风格也用这一套） */
+  function matrixCountRow() {
+    var icons = App.doc.layers.filter(function (l) { return l.type === 'icon' && !l.hidden; });
+    var n = icons.length;
+    var wrap = el('div', 'sk-count');
+    var minus = el('button', 'btn sm', '−');
+    minus.type = 'button';
+    minus.addEventListener('click', function () { App.clusterSetCount(n - 1); });
+    var sl = slider(n, 1, 9, 1, function (v) { App.clusterSetCount(v); }, function (v) { return v + ' 个'; });
+    var inp = sl.querySelector('input'), val = sl.querySelector('.val');
+    if (inp) inp.style.flex = '1';
+    var plus = el('button', 'btn sm', '＋');
+    plus.type = 'button';
+    plus.addEventListener('click', function () { App.clusterSetCount(n + 1); });
+    wrap.appendChild(minus);
+    if (inp) wrap.appendChild(inp);
+    if (val) wrap.appendChild(val);
+    wrap.appendChild(plus);
+    return rowField('图标数量', wrap, '含主图标 · 拖滑块或点 − / ＋');
+  }
+
+  function matrixChips() {
+    var icons = App.doc.layers.filter(function (l) { return l.type === 'icon' && !l.hidden; });
+    var wrap = el('div', 'sk-slots');
+    icons.forEach(function (l) {
+      var b = el('button', 'sk-slot' + (App.sel === l.id ? ' on' : ''));
+      b.type = 'button';
+      b.title = String(l.icon || '') + '（点选 · 右键删掉这一枚）';
+      try {
+        var img = document.createElement('img');
+        img.src = CV.iconSrc(l.icon);
+        b.appendChild(img);
+      } catch (e) { b.textContent = '◉'; }
+      b.addEventListener('click', function () { App.select(l.id); });
+      b.addEventListener('contextmenu', function (e) { e.preventDefault(); App.clusterRemove(l.id); });
+      wrap.appendChild(b);
+    });
+    var add = el('button', 'sk-slot sk-slot-add');
+    add.type = 'button';
+    add.textContent = '+';
+    add.title = '再加一枚';
+    add.addEventListener('click', function () { App.clusterSetCount(icons.length + 1); });
+    wrap.appendChild(add);
+    return rowField('圆阵图标', wrap, '点一枚就选中它；右键删；＋ 加一枚');
+  }
+
   function clusterTools() {
     var out = [];
     var c = App.__cluster;
     var gb = el('div');
+    if (App.doc.layers.some(function (l) { return l.type === 'icon' && !l.hidden; })) {
+      gb.appendChild(matrixCountRow());
+      gb.appendChild(matrixChips());
+    }
     var tipn = el('p', 'empty', c ? ('当前 ' + c.cols + ' × ' + c.rows + '，直径 ' + Math.round(c.d) + 'px') : '先选图标，点一个网格即可排布');
     tipn.style.padding = '0 0 8px';
     gb.appendChild(tipn);
@@ -5392,7 +5442,7 @@ Promise.all([
     });
     tl.appendChild(sw);
     gb.appendChild(tl);
-    out.push(group('圆阵排列', gb));
+    out.push(group('圆阵', gb));
     return out;
   }
 
@@ -5774,9 +5824,9 @@ Promise.all([
       var mk = el('div', 'note');
       mk.innerHTML = '<b>快捷键</b>：方向键微调 · Shift+方向 10px · Ctrl+Z 撤销 · Ctrl+D 复制 · Ctrl+S 出图 · [ ] 调字号 · Esc 取消选择';
       p.appendChild(mk);
-      /* 未选中时也保留对齐 / 网格排列：没有选择就作用于全部图层 */
-      selectionTools({ rot: 0 }).forEach(function (g) { p.appendChild(g); });
+      /* 未选中时：圆阵参数放最前（和极简圆阵一致），再是对齐与网格 */
       clusterTools().forEach(function (g) { p.appendChild(g); });
+      selectionTools({ rot: 0 }).forEach(function (g) { p.appendChild(g); });
       if (l && l.type === 'radar') radarTools(l).forEach(function (g) { p.appendChild(g); });
       return;
     }
@@ -7729,6 +7779,122 @@ Promise.all([
   };
   var CV_DIAM = { 1: 0.151, 2: 0.157, 3: 0.163, 4: 0.163, 5: 0.133, 6: 0.124, 7: 0.112, 8: 0.106, 9: 0.115 };
 
+  /* 圆阵：调整枚数（自动补/删图标 + 对应圆环），与 skills 版式的「图标数量」同一语义 */
+  App.clusterSetCount = function (n) {
+    n = Math.max(1, Math.min(9, n | 0));
+    var icons = App.doc.layers.filter(function (l) { return l.type === 'icon' && !l.hidden; });
+    if (!icons.length) return;
+    var cur = icons.length;
+    if (n < cur) {
+      for (var i = cur - 1; i >= n; i--) App.clusterRemove(icons[i].id, true);
+    } else if (n > cur) {
+      var pool = ['OpenAI/OpenAI#symbol-color', 'Anthropic/Claude#symbol-color', 'Google/Gemini#symbol-color',
+        'DeepSeek/DeepSeek#symbol-color', '月之暗面/Kimi#symbol-color', 'MiniMax/MiniMax#symbol-color',
+        '智谱 AI/智谱 AI#symbol-color', 'xAI/Grok#symbol-color', '阿里通义/Qwen#appicon'];
+      var used = icons.map(function (x) { return x.icon; });
+      for (var j = cur; j < n; j++) {
+        var pick = pool[j % pool.length];
+        for (var k = 0; k < pool.length; k++) if (used.indexOf(pool[k]) < 0) { pick = pool[k]; break; }
+        used.push(pick);
+        /* 新图标沿用现有图标/圆环的尺寸，紧挨着最后一枚放，并配一个同尺寸圆环（保持成对） */
+        var last = icons[icons.length - 1] || { x: 700, y: 200, w: 120, h: 120 };
+        /* 找这颗图标「配对的圆环」：圆心最近的圆形图层（每套风格的环角色名不一样，按几何找） */
+        var lcx = last.x + (last.w || 0) / 2, lcy = last.y + (last.h || last.w || 0) / 2;
+        var ring = null, best = 1e9;
+        App.doc.layers.forEach(function (l) {
+          if (!l || l.type !== 'shape' || l.shape !== 'circle') return;
+          var w2 = l.w || 0; if (!w2) return;
+          var cx2 = l.x + w2 / 2, cy2 = l.y + (l.h || w2) / 2;
+          var d = Math.hypot(cx2 - lcx, cy2 - lcy);
+          if (d < w2 * 0.9 && d < best) { best = d; ring = l; }
+        });
+        var w = (ring && ring.w) ? Math.round(ring.w * 0.54) : (last.w || 120);
+        var step = (ring && ring.w ? ring.w : (last.w || 120)) + 24;
+        var nx = last.x + step, ny = last.y;
+        var nl = CV.I('icon', pick, { x: nx, y: ny, w: w, h: w });
+        App.doc.layers.push(nl);
+        if (ring) {
+          var rw = ring.w, rh = ring.h || rw;
+          App.doc.layers.push(CV.S('cring_' + nl.id, 'circle', {
+            x: Math.round(nx + w / 2 - rw / 2), y: Math.round(ny + w / 2 - rh / 2),
+            w: rw, h: rh, color: ring.color || '#ffffff', radius: 999,
+            bw: ring.bw || 2, bc: ring.bc || '#dfe6f2', opacity: ring.opacity == null ? 1 : ring.opacity
+          }));
+        }
+        icons.push(nl);
+      }
+    }
+    App.__cluster = null;
+    /* 只增删，不擅自重排整簇：想整齐用「按枚数智能排布」或网格按钮 */
+    try { App.clusterFit(); } catch (e) { }
+    App.apply(); App.commit();
+    if (window.Panels) Panels.syncInspector();
+  };
+
+  App.clusterRemove = function (id, silent) {
+    var L = App.doc.layers;
+    var ic = L.filter(function (l) { return l.id === id; })[0];
+    if (!ic) return;
+    /* 它配对的圆环按几何找出来一起删（各风格的环角色名都不一样） */
+    var cx0 = ic.x + (ic.w || 0) / 2, cy0 = ic.y + (ic.h || ic.w || 0) / 2;
+    var pair = null, bestD = 1e9;
+    L.forEach(function (l) {
+      if (!l || l.type !== 'shape' || l.shape !== 'circle') return;
+      var w2 = l.w || 0; if (!w2) return;
+      var d = Math.hypot((l.x + w2 / 2) - cx0, (l.y + (l.h || w2) / 2) - cy0);
+      if (d < w2 * 0.6 && d < bestD) { bestD = d; pair = l; }
+    });
+    var keep = L.filter(function (l) {
+      return l.id !== id && l.role !== 'cring_' + id && !(pair && l.id === pair.id);
+    });
+    if (keep.filter(function (l) { return l.type === 'icon'; }).length < 1) { App.toast('至少留一个图标', 'err'); return; }
+    App.doc.layers = keep;
+    if (App.sel === id) App.sel = null;
+    if (!silent) {
+      App.__cluster = null;
+      App.apply(); App.commit();
+      if (window.Panels) Panels.syncInspector();
+    }
+  };
+
+  /* 圆阵整体收进画布：超出就等比缩小 + 平移回画布内（图标与圆环一起动） */
+  App.clusterFit = function (margin) {
+    var M = margin == null ? 56 : margin;
+    var L = App.doc.layers;
+    var grp = L.filter(function (l) {
+      return l && (l.type === 'icon' || (l.type === 'shape' && /^cring_/.test(String(l.role))));
+    });
+    if (!grp.length) return;
+    function bbox() {
+      var x0 = 1e9, y0 = 1e9, x1 = -1e9, y1 = -1e9;
+      grp.forEach(function (l) {
+        x0 = Math.min(x0, l.x); y0 = Math.min(y0, l.y);
+        x1 = Math.max(x1, l.x + (l.w || 0)); y1 = Math.max(y1, l.y + (l.h || l.w || 0));
+      });
+      return { x0: x0, y0: y0, x1: x1, y1: y1, w: x1 - x0, h: y1 - y0 };
+    }
+    var bb = bbox();
+    var availW = App.doc.w - M * 2, availH = App.doc.h - M * 2;
+    var s = Math.min(1, availW / Math.max(1, bb.w), availH / Math.max(1, bb.h));
+    if (s < 0.999) {
+      var cx = (bb.x0 + bb.x1) / 2, cy = (bb.y0 + bb.y1) / 2;
+      grp.forEach(function (l) {
+        var ow = l.w || 0, oh = l.h || ow;
+        l.w = Math.max(8, Math.round(ow * s));
+        l.h = Math.max(8, Math.round(oh * s));
+        l.x = Math.round(cx + (l.x - cx) * s);
+        l.y = Math.round(cy + (l.y - cy) * s);
+      });
+      bb = bbox();
+    }
+    var dx = 0, dy = 0;
+    if (bb.x0 < M) dx = M - bb.x0;
+    if (bb.x1 + dx > App.doc.w - M) dx = App.doc.w - M - bb.x1;
+    if (bb.y0 < M) dy = M - bb.y0;
+    if (bb.y1 + dy > App.doc.h - M) dy = App.doc.h - M - bb.y1;
+    if (dx || dy) grp.forEach(function (l) { l.x = Math.round(l.x + dx); l.y = Math.round(l.y + dy); });
+  };
+
   App.circleCluster = function (spec) {
     var pick = App.iconSet();
     if (!pick.list.length) { App.toast('画布上没有图标', 'err'); return; }
@@ -7776,6 +7942,7 @@ Promise.all([
         l.x = cx3 + Math.round(d0 * 0.23); l.y = cy3 + Math.round(d0 * 0.23);
         l.rot = 0;
       });
+      App.clusterFit();
       App.__cluster = { cols: cnt, rows: 1, d: d0, gap: 6, cx: ox0 + tw / 2, cy: oy0 + th / 2,
         base: clusterMembers().map(function (l) { return { id: l.id, x: l.x, y: l.y, w: l.w, h: l.h || l.w, rot: l.rot || 0 }; }) };
       App.apply(); App.commit();
@@ -7971,6 +8138,7 @@ Promise.all([
       it.l.x = Math.round(ox + c * cellW + (cw - it.w) / 2);
       it.l.y = Math.round(oy + r * cellH + (ch - it.h) / 2);
     });
+    App.clusterFit();
     return { n: n, rows: rows };
   };
 
