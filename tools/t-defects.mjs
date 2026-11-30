@@ -12,7 +12,7 @@ await new Promise(r => setTimeout(r, 1200));
 const res = await p.evaluate(async () => {
   const styles = CV.STYLES.filter(s => s.engine !== 'skill').map(s => s.id);
   const layouts = ['hero', 'feature', 'split'];
-  const ratios = ['169', 'square'];
+  const ratios = ['169', '43', 'square', '916'];
   const rows = [];
   function box(el) { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom }; }
   function inter(a, b2) {
