@@ -1,0 +1,13 @@
+import fs from 'node:fs';
+import { launch } from 'file:///C:/Users/35238/.agents/skills/ai-daily-video/scripts/chrome.mjs';
+const b = await launch(); const p = await b.newPage();
+await p.setViewport({ width: 1400, height: 900 });
+await p.evaluateOnNewDocument(() => { try { localStorage.clear(); } catch (e) {} });
+await p.goto('http://127.0.0.1:7791/index.html', { waitUntil: 'domcontentloaded' });
+await p.waitForFunction('!!(window.CV && window.App)');
+await new Promise(r => setTimeout(r, 1000));
+const caps = await p.evaluate(() => CV.STYLES.map(s => CV.styleCaps(s.id)));
+fs.writeFileSync('out/style-caps.json', JSON.stringify(caps, null, 1));
+const rows = caps.map(c => [c.id, c.engine, c.paper ? '纸纹' : '', c.gradient ? '渐变' : '', c.matrix ? ('圆阵×' + c.iconLayers) : '', c.radar ? '雷达' : '', c.images ? '图片' : '', c.allowOverlap ? '允许叠放' : ''].join(' | '));
+console.log(rows.join('\n'));
+await b.close(); process.exit(0);

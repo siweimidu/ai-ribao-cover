@@ -233,7 +233,18 @@
 
   var SK_ROLE = { title: 'title', kicker: 'kicker', date: 'date', series: 'brand' };
   function syncContent() {
-    if (!(CV.isSkillDoc && CV.isSkillDoc(App.doc))) return;
+    if (!(CV.isSkillDoc && CV.isSkillDoc(App.doc))) {
+      /* 图层文档：左栏回填规范文案（以前不回填，换风格后左栏还是旧字） */
+      var cc = (App.content && App.content()) || {};
+      document.querySelectorAll('#paneContent [data-k]').forEach(function (n) {
+        if (n === document.activeElement) return;
+        var k = n.dataset.k;
+        var v = cc[k];
+        if (v != null && n.value !== String(v)) n.value = String(v);
+      });
+      syncItems();
+      return;
+    }
     var sk = App.doc.skill || {};
     var c = App.doc.content || {};
     document.querySelectorAll('#paneContent [data-k]').forEach(function (n) {
@@ -1252,6 +1263,49 @@
     return out;
   }
 
+  /* 风格专属快捷区：按能力表决定显示什么（不同风格 → 不同面板） */
+  function styleExtraTools() {
+    var caps = (CV.styleCaps && CV.styleCaps(App.doc.style)) || {};
+    if (caps.engine === 'skill') return null;
+    var rows = [];
+    var titleL = App.doc.layers.filter(function (l) { return l && l.role === 'title' && l.type === 'text'; })[0];
+    if (titleL && (titleL.stroke || titleL.stroke2)) {
+      rows.push(rowField('标题描边', slider(titleL.stroke || 0, 0, 30, 1, function (v) {
+        titleL.stroke = v;
+        var el2 = App.map[titleL.id];
+        if (el2) CV.applyLayer(el2, titleL, App.doc);
+      }, function (v) { return v + 'px'; }), '这套风格的字是描边字'));
+    }
+    if (caps.paper) {
+      var pv = (App.doc.paper && App.doc.paper.opacity) || 80;
+      rows.push(rowField('纸纹强度', slider(pv, 0, 100, 1, function (v) {
+        App.doc.paper = App.doc.paper || {};
+        App.doc.paper.on = true;
+        App.doc.paper.opacity = v;
+        App.apply();
+      }, function (v) { return v + '%'; }), '这套风格带纸纹'));
+    }
+    if (caps.matrix) {
+      var b = el('button', 'btn sm', '按枚数智能排布（' + caps.iconLayers + ' 枚）');
+      b.type = 'button';
+      b.style.width = '100%';
+      b.addEventListener('click', function () { App.circleCluster('pattern'); App.apply(); App.commit(); });
+      rows.push(rowField('圆阵', b, '图标与圆环一起重排并收进画布'));
+    }
+    if (caps.radar) {
+      var rb = el('button', 'btn sm', '选中雷达图去改数据');
+      rb.type = 'button';
+      rb.style.width = '100%';
+      rb.addEventListener('click', function () {
+        var l = App.doc.layers.filter(function (x) { return x && x.type === 'radar'; })[0];
+        if (l) { App.select(l.id); App.toast('已选中雷达图，下面可改维度与数值', 'ok'); }
+      });
+      rows.push(rowField('雷达', rb, '这套风格有多维度评分'));
+    }
+    if (!rows.length) return null;
+    return group(caps.name + ' · 专属', rows);
+  }
+
   /* 圆阵：数量 + 槽位（与「极简圆阵」同一套参数，图层风格也用这一套） */
   function matrixCountRow() {
     var icons = App.doc.layers.filter(function (l) { return l.type === 'icon' && !l.hidden; });
@@ -1693,6 +1747,29 @@
     return wrap;
   }
 
+  /* 「日期跟随今天」开关：默认开；关掉＝锁定当前日期 */
+  function followTodayCtl(sk) {
+    var wrap = el('div');
+    wrap.style.cssText = 'display:flex;align-items:center;gap:8px';
+    var lab = el('label');
+    lab.style.cssText = 'display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer';
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !sk.dateLock;
+    cb.addEventListener('change', function () {
+      App.doc.skill.dateLock = !cb.checked;
+      if (cb.checked && App.refreshIssueDate) App.refreshIssueDate(true);
+      App.apply(); App.commit(); Panels.syncInspector();
+      App.toast(cb.checked ? '日期跟随今天' : '已锁定 ' + (App.doc.skill.date || ''), 'ok');
+    });
+    lab.appendChild(cb);
+    lab.appendChild(el('span', null, '跟随今天'));
+    wrap.appendChild(lab);
+    var now = el('span', 'val', CV.todayStr());
+    wrap.appendChild(now);
+    return wrap;
+  }
+
   function effIconCount(sk) {
     if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) return Math.max(1, Math.min(9, Number(sk.iconCount)));
     return Math.max(1, Math.min(9, ((sk.icons || []).length) + 1));
@@ -1726,6 +1803,7 @@
       rowField('产品名', input(sk.product, function (v) { put('product', v); }), 'swiss 品牌色第二行'),
       rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD'),
       rowField('期号', num(sk.issue, function (v) { put('issue', v); }), '留空 = 按日期推算 · 现在 ' + CV.resolveIssue(sk)),
+      rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
       rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
       rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
 
@@ -1760,6 +1838,8 @@
       var mk = el('div', 'note');
       mk.innerHTML = '<b>快捷键</b>：方向键微调 · Shift+方向 10px · Ctrl+Z 撤销 · Ctrl+D 复制 · Ctrl+S 出图 · [ ] 调字号 · Esc 取消选择';
       p.appendChild(mk);
+      var ex0 = styleExtraTools();
+      if (ex0) p.appendChild(ex0);
       /* 未选中时：圆阵参数放最前（和极简圆阵一致），再是对齐与网格 */
       clusterTools().forEach(function (g) { p.appendChild(g); });
       selectionTools({ rot: 0 }).forEach(function (g) { p.appendChild(g); });
@@ -1903,7 +1983,9 @@
     r2.appendChild(rowField('高', num(Math.round(l.h || 0), function (v) { if (l.type !== 'text') live({ h: v }); })));
     pos.appendChild(r2);
     p.appendChild(group('位置与尺寸', pos));
-    selectionTools(l).forEach(function (g) { p.appendChild(g); });
+    var ex1 = styleExtraTools();
+      if (ex1) p.appendChild(ex1);
+      selectionTools(l).forEach(function (g) { p.appendChild(g); });
       clusterTools().forEach(function (g) { p.appendChild(g); });
       if (l && l.type === 'radar') radarTools(l).forEach(function (g) { p.appendChild(g); });
 

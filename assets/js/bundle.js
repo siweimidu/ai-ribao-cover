@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-30T08:32:16.282Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-11-30T09:03:31.752Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -1952,6 +1952,28 @@
   };
 
   CV.PRESET_VERSION = 'p24';
+
+  /* 风格能力表：从配置推导，不手写 26 份 */
+  CV.styleCaps = function (id) {
+    var s = CV.styleById(id);
+    if (!s) return {};
+    var comp = null;
+    try { comp = CV.compose(id, 'hero', CV.defaultContent ? CV.defaultContent() : {}, 'land'); } catch (e) { comp = null; }
+    var layers = (comp && comp.layers) || [];
+    var has = function (fn) { return layers.some(fn); };
+    return {
+      id: s.id, name: s.name, engine: s.engine || 'layer',
+      paper: !!(s.paperCfg && s.paperCfg.on),
+      gradient: /gradient\(/i.test(String(s.bg || '')),
+      matrix: has(function (l) { return l && l.type === 'icon'; }),
+      radar: has(function (l) { return l && l.type === 'radar'; }),
+      shapes: has(function (l) { return l && l.type === 'shape'; }),
+      images: has(function (l) { return l && l.type === 'image'; }),
+      iconLayers: layers.filter(function (l) { return l && l.type === 'icon'; }).length,
+      textLayers: layers.filter(function (l) { return l && l.type === 'text'; }).length,
+      allowOverlap: !!s.qaOverlap
+    };
+  };
 
   CV.styleById = function (id) {
     for (var i = 0; i < CV.STYLES.length; i++) if (CV.STYLES[i].id === id) return CV.STYLES[i];
@@ -4297,7 +4319,18 @@ Promise.all([
 
   var SK_ROLE = { title: 'title', kicker: 'kicker', date: 'date', series: 'brand' };
   function syncContent() {
-    if (!(CV.isSkillDoc && CV.isSkillDoc(App.doc))) return;
+    if (!(CV.isSkillDoc && CV.isSkillDoc(App.doc))) {
+      /* 图层文档：左栏回填规范文案（以前不回填，换风格后左栏还是旧字） */
+      var cc = (App.content && App.content()) || {};
+      document.querySelectorAll('#paneContent [data-k]').forEach(function (n) {
+        if (n === document.activeElement) return;
+        var k = n.dataset.k;
+        var v = cc[k];
+        if (v != null && n.value !== String(v)) n.value = String(v);
+      });
+      syncItems();
+      return;
+    }
     var sk = App.doc.skill || {};
     var c = App.doc.content || {};
     document.querySelectorAll('#paneContent [data-k]').forEach(function (n) {
@@ -5316,6 +5349,49 @@ Promise.all([
     return out;
   }
 
+  /* 风格专属快捷区：按能力表决定显示什么（不同风格 → 不同面板） */
+  function styleExtraTools() {
+    var caps = (CV.styleCaps && CV.styleCaps(App.doc.style)) || {};
+    if (caps.engine === 'skill') return null;
+    var rows = [];
+    var titleL = App.doc.layers.filter(function (l) { return l && l.role === 'title' && l.type === 'text'; })[0];
+    if (titleL && (titleL.stroke || titleL.stroke2)) {
+      rows.push(rowField('标题描边', slider(titleL.stroke || 0, 0, 30, 1, function (v) {
+        titleL.stroke = v;
+        var el2 = App.map[titleL.id];
+        if (el2) CV.applyLayer(el2, titleL, App.doc);
+      }, function (v) { return v + 'px'; }), '这套风格的字是描边字'));
+    }
+    if (caps.paper) {
+      var pv = (App.doc.paper && App.doc.paper.opacity) || 80;
+      rows.push(rowField('纸纹强度', slider(pv, 0, 100, 1, function (v) {
+        App.doc.paper = App.doc.paper || {};
+        App.doc.paper.on = true;
+        App.doc.paper.opacity = v;
+        App.apply();
+      }, function (v) { return v + '%'; }), '这套风格带纸纹'));
+    }
+    if (caps.matrix) {
+      var b = el('button', 'btn sm', '按枚数智能排布（' + caps.iconLayers + ' 枚）');
+      b.type = 'button';
+      b.style.width = '100%';
+      b.addEventListener('click', function () { App.circleCluster('pattern'); App.apply(); App.commit(); });
+      rows.push(rowField('圆阵', b, '图标与圆环一起重排并收进画布'));
+    }
+    if (caps.radar) {
+      var rb = el('button', 'btn sm', '选中雷达图去改数据');
+      rb.type = 'button';
+      rb.style.width = '100%';
+      rb.addEventListener('click', function () {
+        var l = App.doc.layers.filter(function (x) { return x && x.type === 'radar'; })[0];
+        if (l) { App.select(l.id); App.toast('已选中雷达图，下面可改维度与数值', 'ok'); }
+      });
+      rows.push(rowField('雷达', rb, '这套风格有多维度评分'));
+    }
+    if (!rows.length) return null;
+    return group(caps.name + ' · 专属', rows);
+  }
+
   /* 圆阵：数量 + 槽位（与「极简圆阵」同一套参数，图层风格也用这一套） */
   function matrixCountRow() {
     var icons = App.doc.layers.filter(function (l) { return l.type === 'icon' && !l.hidden; });
@@ -5757,6 +5833,29 @@ Promise.all([
     return wrap;
   }
 
+  /* 「日期跟随今天」开关：默认开；关掉＝锁定当前日期 */
+  function followTodayCtl(sk) {
+    var wrap = el('div');
+    wrap.style.cssText = 'display:flex;align-items:center;gap:8px';
+    var lab = el('label');
+    lab.style.cssText = 'display:flex;align-items:center;gap:5px;font-size:12px;cursor:pointer';
+    var cb = document.createElement('input');
+    cb.type = 'checkbox';
+    cb.checked = !sk.dateLock;
+    cb.addEventListener('change', function () {
+      App.doc.skill.dateLock = !cb.checked;
+      if (cb.checked && App.refreshIssueDate) App.refreshIssueDate(true);
+      App.apply(); App.commit(); Panels.syncInspector();
+      App.toast(cb.checked ? '日期跟随今天' : '已锁定 ' + (App.doc.skill.date || ''), 'ok');
+    });
+    lab.appendChild(cb);
+    lab.appendChild(el('span', null, '跟随今天'));
+    wrap.appendChild(lab);
+    var now = el('span', 'val', CV.todayStr());
+    wrap.appendChild(now);
+    return wrap;
+  }
+
   function effIconCount(sk) {
     if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) return Math.max(1, Math.min(9, Number(sk.iconCount)));
     return Math.max(1, Math.min(9, ((sk.icons || []).length) + 1));
@@ -5790,6 +5889,7 @@ Promise.all([
       rowField('产品名', input(sk.product, function (v) { put('product', v); }), 'swiss 品牌色第二行'),
       rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD'),
       rowField('期号', num(sk.issue, function (v) { put('issue', v); }), '留空 = 按日期推算 · 现在 ' + CV.resolveIssue(sk)),
+      rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
       rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
       rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
 
@@ -5824,6 +5924,8 @@ Promise.all([
       var mk = el('div', 'note');
       mk.innerHTML = '<b>快捷键</b>：方向键微调 · Shift+方向 10px · Ctrl+Z 撤销 · Ctrl+D 复制 · Ctrl+S 出图 · [ ] 调字号 · Esc 取消选择';
       p.appendChild(mk);
+      var ex0 = styleExtraTools();
+      if (ex0) p.appendChild(ex0);
       /* 未选中时：圆阵参数放最前（和极简圆阵一致），再是对齐与网格 */
       clusterTools().forEach(function (g) { p.appendChild(g); });
       selectionTools({ rot: 0 }).forEach(function (g) { p.appendChild(g); });
@@ -5967,7 +6069,9 @@ Promise.all([
     r2.appendChild(rowField('高', num(Math.round(l.h || 0), function (v) { if (l.type !== 'text') live({ h: v }); })));
     pos.appendChild(r2);
     p.appendChild(group('位置与尺寸', pos));
-    selectionTools(l).forEach(function (g) { p.appendChild(g); });
+    var ex1 = styleExtraTools();
+      if (ex1) p.appendChild(ex1);
+      selectionTools(l).forEach(function (g) { p.appendChild(g); });
       clusterTools().forEach(function (g) { p.appendChild(g); });
       if (l && l.type === 'radar') radarTools(l).forEach(function (g) { p.appendChild(g); });
 
@@ -6886,6 +6990,35 @@ Promise.all([
     if (ic) c.icon = ic.icon;
     return c;
   };
+  /* 这期 = 今天：未锁定日期时，开机与过零点自动把日期换成当天，期号/报头跟着重算 */
+  App.refreshIssueDate = function (silent) {
+    var t = CV.todayStr();
+    var d = App.doc || {};
+    var cur = d.skill ? d.skill.date : (d.content && d.content.date);
+    var norm = cur ? String(cur).replace(/[.\/]/g, '-').slice(0, 10) : '';
+    if (norm === t) return false;
+    var changed = false;
+    if (d.skill) {
+      if (d.skill.dateLock) return false;
+      d.skill.date = t;
+      d.skill.issue = '';
+      d.skill.header = '';
+      changed = true;
+    }
+    if (!d.content) d.content = {};
+    if (!d.content.dateLock) { d.content.date = t.replace(/-/g, '.'); changed = true; }
+    (d.layers || []).forEach(function (l) {
+      if (l && l.role === 'date' && l.type === 'text' && !d.content.dateLock) l.text = t.replace(/-/g, '.');
+    });
+    if (changed) {
+      App.apply();
+      App.commit();
+      if (!silent) App.toast('这期已更新为 ' + t, 'ok');
+    }
+    return changed;
+  };
+  App.todayIs = function () { return CV.todayStr(); };
+
   App.setRatio = function (id) {
     var RT = CV.ratioOf(id);
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
@@ -8688,6 +8821,28 @@ Promise.all([
     }
     doc.paper = Object.assign({ on: false, opacity: 80, noise: 60, scale: 260 }, doc.paper || {});
     if (doc.paper.on !== true) doc.paper.on = false;
+    /* 这期默认跟今天：开机就把旧存档的日期/期号滚到当天（锁定了就不动） */
+    (function () {
+      var t = CV.todayStr();
+      if (doc.skill) {
+        if (!doc.skill.dateLock) {
+          var cur = String(doc.skill.date || '').replace(/[.\/]/g, '-').slice(0, 10);
+          if (cur !== t) {
+            doc.skill.date = t;
+            doc.skill.issue = '';
+            doc.skill.header = '';
+          }
+        }
+      } else {
+        if (!doc.content) doc.content = {};
+        if (!doc.content.dateLock) {
+          doc.content.date = t.replace(/-/g, '.');
+          (doc.layers || []).forEach(function (l) {
+            if (l && l.role === 'date' && l.type === 'text') l.text = t.replace(/-/g, '.');
+          });
+        }
+      }
+    })();
     App.doc = doc;
     App.hist = [JSON.stringify(doc)];
     App.hi = 0;
@@ -8695,6 +8850,16 @@ Promise.all([
     window.addEventListener('resize', function () { App.fitZoom(); drawSel(); });
     App.toast('就绪 · 左侧拖图标进画布，双击文字直接改', 'ok');
   };
+  /* 跨零点也能自动翻期：每分钟看一眼 */
+  setInterval(function () {
+    try { if (window.App && App.doc && App.refreshIssueDate) App.refreshIssueDate(true); } catch (e) { }
+  }, 60000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      try { if (window.App && App.doc) App.refreshIssueDate(true); } catch (e) { }
+    }
+  });
+
   window.addEventListener('DOMContentLoaded', function () {
     /* 缩放按钮 + 专注模式（收起两侧面板，把画布放到最大） */
     function zoomStep(f) {

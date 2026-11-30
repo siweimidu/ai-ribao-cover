@@ -194,6 +194,35 @@
     if (ic) c.icon = ic.icon;
     return c;
   };
+  /* 这期 = 今天：未锁定日期时，开机与过零点自动把日期换成当天，期号/报头跟着重算 */
+  App.refreshIssueDate = function (silent) {
+    var t = CV.todayStr();
+    var d = App.doc || {};
+    var cur = d.skill ? d.skill.date : (d.content && d.content.date);
+    var norm = cur ? String(cur).replace(/[.\/]/g, '-').slice(0, 10) : '';
+    if (norm === t) return false;
+    var changed = false;
+    if (d.skill) {
+      if (d.skill.dateLock) return false;
+      d.skill.date = t;
+      d.skill.issue = '';
+      d.skill.header = '';
+      changed = true;
+    }
+    if (!d.content) d.content = {};
+    if (!d.content.dateLock) { d.content.date = t.replace(/-/g, '.'); changed = true; }
+    (d.layers || []).forEach(function (l) {
+      if (l && l.role === 'date' && l.type === 'text' && !d.content.dateLock) l.text = t.replace(/-/g, '.');
+    });
+    if (changed) {
+      App.apply();
+      App.commit();
+      if (!silent) App.toast('这期已更新为 ' + t, 'ok');
+    }
+    return changed;
+  };
+  App.todayIs = function () { return CV.todayStr(); };
+
   App.setRatio = function (id) {
     var RT = CV.ratioOf(id);
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
@@ -1996,6 +2025,28 @@
     }
     doc.paper = Object.assign({ on: false, opacity: 80, noise: 60, scale: 260 }, doc.paper || {});
     if (doc.paper.on !== true) doc.paper.on = false;
+    /* 这期默认跟今天：开机就把旧存档的日期/期号滚到当天（锁定了就不动） */
+    (function () {
+      var t = CV.todayStr();
+      if (doc.skill) {
+        if (!doc.skill.dateLock) {
+          var cur = String(doc.skill.date || '').replace(/[.\/]/g, '-').slice(0, 10);
+          if (cur !== t) {
+            doc.skill.date = t;
+            doc.skill.issue = '';
+            doc.skill.header = '';
+          }
+        }
+      } else {
+        if (!doc.content) doc.content = {};
+        if (!doc.content.dateLock) {
+          doc.content.date = t.replace(/-/g, '.');
+          (doc.layers || []).forEach(function (l) {
+            if (l && l.role === 'date' && l.type === 'text') l.text = t.replace(/-/g, '.');
+          });
+        }
+      }
+    })();
     App.doc = doc;
     App.hist = [JSON.stringify(doc)];
     App.hi = 0;
@@ -2003,6 +2054,16 @@
     window.addEventListener('resize', function () { App.fitZoom(); drawSel(); });
     App.toast('就绪 · 左侧拖图标进画布，双击文字直接改', 'ok');
   };
+  /* 跨零点也能自动翻期：每分钟看一眼 */
+  setInterval(function () {
+    try { if (window.App && App.doc && App.refreshIssueDate) App.refreshIssueDate(true); } catch (e) { }
+  }, 60000);
+  document.addEventListener('visibilitychange', function () {
+    if (document.visibilityState === 'visible') {
+      try { if (window.App && App.doc) App.refreshIssueDate(true); } catch (e) { }
+    }
+  });
+
   window.addEventListener('DOMContentLoaded', function () {
     /* 缩放按钮 + 专注模式（收起两侧面板，把画布放到最大） */
     function zoomStep(f) {

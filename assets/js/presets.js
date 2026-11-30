@@ -1723,6 +1723,28 @@
 
   CV.PRESET_VERSION = 'p24';
 
+  /* 风格能力表：从配置推导，不手写 26 份 */
+  CV.styleCaps = function (id) {
+    var s = CV.styleById(id);
+    if (!s) return {};
+    var comp = null;
+    try { comp = CV.compose(id, 'hero', CV.defaultContent ? CV.defaultContent() : {}, 'land'); } catch (e) { comp = null; }
+    var layers = (comp && comp.layers) || [];
+    var has = function (fn) { return layers.some(fn); };
+    return {
+      id: s.id, name: s.name, engine: s.engine || 'layer',
+      paper: !!(s.paperCfg && s.paperCfg.on),
+      gradient: /gradient\(/i.test(String(s.bg || '')),
+      matrix: has(function (l) { return l && l.type === 'icon'; }),
+      radar: has(function (l) { return l && l.type === 'radar'; }),
+      shapes: has(function (l) { return l && l.type === 'shape'; }),
+      images: has(function (l) { return l && l.type === 'image'; }),
+      iconLayers: layers.filter(function (l) { return l && l.type === 'icon'; }).length,
+      textLayers: layers.filter(function (l) { return l && l.type === 'text'; }).length,
+      allowOverlap: !!s.qaOverlap
+    };
+  };
+
   CV.styleById = function (id) {
     for (var i = 0; i < CV.STYLES.length; i++) if (CV.STYLES[i].id === id) return CV.STYLES[i];
     return CV.STYLES[0];
