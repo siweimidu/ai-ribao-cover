@@ -1,0 +1,11 @@
+import { launch } from 'file:///C:/Users/35238/.agents/skills/ai-daily-video/scripts/chrome.mjs';
+const b = await launch(); const p = await b.newPage();
+const bad = [];
+p.on('response', r => { if (r.status() >= 400) bad.push(r.status() + ' ' + r.url().replace('http://127.0.0.1:7791', '')); });
+await p.setViewport({ width: 1400, height: 900 });
+await p.evaluateOnNewDocument(() => { try { localStorage.clear(); } catch (e) {} });
+await p.goto('http://127.0.0.1:7791/index.html', { waitUntil: 'load' });
+await new Promise(r => setTimeout(r, 2500));
+await p.evaluate(async () => { App.recompose({ style: 'press', ratio: '169' }); await new Promise(r => setTimeout(r, 800)); });
+console.log(JSON.stringify({ n: bad.length, sample: bad.slice(0, 8) }, null, 1));
+await b.close(); process.exit(0);

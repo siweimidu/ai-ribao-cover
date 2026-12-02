@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T05:44:08.068Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T05:54:50.958Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -71,10 +71,16 @@
   CV.assign = function (a, b) { if (b) for (var k in b) if (Object.prototype.hasOwnProperty.call(b, k)) a[k] = b[k]; return a; };
 
   /* ---------- 图标路径 ---------- */
+  var ICON_VARIANTS = { 'symbol-color': 1, 'symbol-white': 1, 'appicon': 1, 'logo': 1, 'color': 1, 'white': 1 };
   CV.iconParts = function (s) {
     s = String(s || '');
     var i = s.indexOf('#');
-    return i < 0 ? { id: s, variant: '' } : { id: s.slice(0, i), variant: s.slice(i + 1) };
+    if (i >= 0) return { id: s.slice(0, i), variant: s.slice(i + 1) };
+    /* 也接受 "品牌/模型/变体" 这种路径写法：把末段当变体摘出来，避免拼成 xxx/symbol-color/symbol-color.png */
+    var seg = s.split('/');
+    var last = seg[seg.length - 1];
+    if (seg.length > 2 && ICON_VARIANTS[last]) return { id: seg.slice(0, -1).join('/'), variant: last };
+    return { id: s, variant: '' };
   };
   CV.iconSrc = function (s, dark) {
     var p = CV.iconParts(s), v = p.variant;

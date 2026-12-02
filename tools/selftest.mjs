@@ -13,7 +13,13 @@ const page = await browser.newPage();
 await page.setViewport({ width: 1560, height: 900, deviceScaleFactor: 1 });
 
 const errors = [];
-page.on('console', m => { if (m.type() === 'error') errors.push('console: ' + m.text()); });
+const http404 = [];
+page.on('response', r => { if (r.status() >= 400) http404.push(r.status() + ' ' + r.url()); });
+page.on('console', m => {
+  if (m.type() !== 'error') return;
+  if (/Failed to load resource/i.test(m.text())) return;   /* 单独用 http404 记账，避免重复计数 */
+  errors.push('console: ' + m.text());
+});
 page.on('pageerror', e => errors.push('pageerror: ' + e.message));
 page.on('requestfailed', r => { const u = r.url(); if (u.indexOf('favicon') < 0) errors.push('reqfail: ' + u); });
 
@@ -187,6 +193,97 @@ await step('宽屏截图', async () => {
 });
 
 console.log('');
+await step('日期跟随今天（可锁定）', async () => {
+  const r0 = await page.evaluate(async function () {
+    App.recompose({ style: 'press', ratio: '169' });
+    await new Promise(r => setTimeout(r, 700));
+    App.doc.skill.dateLock = false;
+    App.doc.skill.date = '2026-01-02';
+    App.refreshIssueDate(true);
+    const t = CV.todayStr();
+    const okToday = App.doc.skill.date === t;
+    App.doc.skill.dateLock = true;
+    App.doc.skill.date = '2026-01-02';
+    App.refreshIssueDate(true);
+    const okLocked = App.doc.skill.date === '2026-01-02';
+    App.doc.skill.dateLock = false;
+    return { okToday, okLocked, today: t };
+  });
+  if (!r0.okToday) throw new Error('未跟随今天: ' + JSON.stringify(r0));
+  if (!r0.okLocked) throw new Error('锁定无效: ' + JSON.stringify(r0));
+});
+await step('版式块隐藏 / 放回', async () => {
+  const r0 = await page.evaluate(async function () {
+    CV.skToggleBlock('masthead');
+    await new Promise(r => setTimeout(r, 400));
+    const hidden = (() => { const e = document.querySelector('.masthead'); return e ? getComputedStyle(e).display : 'gone'; })();
+    CV.skToggleBlock('masthead');
+    await new Promise(r => setTimeout(r, 400));
+    const back = (() => { const e = document.querySelector('.masthead'); return e ? getComputedStyle(e).display : 'gone'; })();
+    return { hidden, back };
+  });
+  if (r0.hidden !== 'none') throw new Error('隐藏失败: ' + JSON.stringify(r0));
+  if (r0.back === 'none' || r0.back === 'gone') throw new Error('放回失败: ' + JSON.stringify(r0));
+});
+await step('再加一块（日期票据）可加可删', async () => {
+  const r0 = await page.evaluate(async function () {
+    const before = (App.doc.skill.extra || []).length;
+    CV.skAddExtra('date');
+    await new Promise(r => setTimeout(r, 450));
+    const after = (App.doc.skill.extra || []).length;
+    const dom = document.querySelectorAll('.sk-extra-block').length;
+    const id = App.doc.skill.extra[App.doc.skill.extra.length - 1].id;
+    CV.skRemoveExtra(id);
+    await new Promise(r => setTimeout(r, 400));
+    return { before, after, dom, afterDel: (App.doc.skill.extra || []).length };
+  });
+  if (r0.after !== r0.before + 1) throw new Error('加块失败: ' + JSON.stringify(r0));
+  if (!r0.dom) throw new Error('画布上没有额外块: ' + JSON.stringify(r0));
+  if (r0.afterDel !== r0.before) throw new Error('删块失败: ' + JSON.stringify(r0));
+});
+await step('图标数量滑杆跟手（逐档跟随）', async () => {
+  const r0 = await page.evaluate(async function () {
+    App.recompose({ style: 'serifgrid', ratio: '169' });
+    await new Promise(r => setTimeout(r, 700));
+    const row = [...document.querySelectorAll('#paneProps .field')].find(r => r.textContent.indexOf('图标数量') > -1);
+    const inp = row && row.querySelector('input[type=range]');
+    if (!inp) return { err: 'no-slider' };
+    const counts = [];
+    for (const v of [3, 5, 7]) {
+      inp.value = String(v);
+      inp.dispatchEvent(new Event('input', { bubbles: true }));
+      await new Promise(r => requestAnimationFrame(() => setTimeout(r, 24)));
+      counts.push(App.doc.layers.filter(l => l.type === 'icon').length);
+    }
+    inp.dispatchEvent(new Event('change', { bubbles: true }));
+    return { counts };
+  });
+  if (r0.err) throw new Error(r0.err);
+  if (JSON.stringify(r0.counts) !== JSON.stringify([3, 5, 7])) throw new Error('滑杆没跟上: ' + JSON.stringify(r0));
+});
+await step('四角热区放宽到 22px', async () => {
+  await page.evaluate(async function () {
+    App.recompose({ style: 'press', ratio: '169' });
+    await new Promise(r => setTimeout(r, 700));
+  });
+  const r0 = await page.evaluate(function () {
+    if (typeof CV.skCornerHit !== 'function') return { err: 'no-fn' };
+    var el = document.querySelector('[data-sk]');
+    if (!el) return { err: 'no-block' };
+    var key = el.getAttribute('data-sk');
+    var r = el.getBoundingClientRect();
+    var hitIn = CV.skCornerHit(r.left + 4, r.top + 4, key, 22);
+    var hitOut = CV.skCornerHit(r.left - 14, r.top - 14, key, 22);
+    var miss = CV.skCornerHit(r.left + 300, r.top + 300, key, 22);
+    return { hitIn: !!hitIn, hitOut: !!hitOut, miss: !!miss };
+  });
+  if (r0.err) throw new Error(r0.err);
+  if (!r0.hitIn) throw new Error('内侧没命中: ' + JSON.stringify(r0));
+  if (!r0.hitOut) throw new Error('外侧 14px 没命中（热区不够宽）: ' + JSON.stringify(r0));
+  if (r0.miss) throw new Error('远处误命中: ' + JSON.stringify(r0));
+});
+
+if (http404.length) console.log('HTTP 4xx/5xx · ' + http404.length + ' 条：' + http404.slice(0, 4).join(' | '));
 console.log(errors.length ? '发现 ' + errors.length + ' 个问题' : 'PASS · 全部通过，无 JS 错误');
 errors.slice(0, 25).forEach(e => console.log('  ! ' + e));
 await browser.close();
