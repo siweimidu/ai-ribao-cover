@@ -123,3 +123,17 @@ skills 真源只对 **press 的横版** 有完整排版（9:16 的 CSS 只有定
 
 > 选型建议：先按「要不要多品牌并列」分两堆（要 → matrix / serifgrid / juya / swiss2；不要 → 其余），
 > 再按「语气」选（严肃：swiss / broadsheet / editorial；轻松：candy / sticker / paperdoodle；强硬：beigeRed / constructivism / glitch）。
+
+## 运行期验证（Pages）
+
+`node tools/t-live5.mjs` / `t-live6.mjs` 用无头 Chrome 直接打线上页并等字体就绪：
+
+| 观测项 | 实测值 |
+| --- | --- |
+| 首屏加载 | 8.5s 打开、0 个 pageerror |
+| 字体状态 | `loading` → 等 19.1s 后 **loaded**（4MB WOFF2 走公网） |
+| 报头宽度 | 字体未就绪 795 → 就绪后 **771**（回落到 MiSans 度量） |
+| 这期日期 | 2026-12-02 / 第 63 期（跟随今天生效） |
+| 新功能 | `skAddExtra / skToggleBlock / clusterSetCount / refreshIssueDate / styleCaps` 全部在线上可调用 |
+
+> 注意：线上首次打开会先看到 fallback 字体的一帧，字体就绪后会按同一份 doc 重排（这是既定行为，不是错位）。
