@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T03:46:58.001Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T03:51:54.275Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -2016,6 +2016,7 @@
     else if (p.decor) p.decor(ctx);
     if (p.post) p.post(ctx);
     layoutFix(p, lay, L, under);
+
     var __doc = {
       w: RT.w, h: RT.h, master: MAST,
       layers: under.filter(Boolean).concat(L.filter(Boolean))

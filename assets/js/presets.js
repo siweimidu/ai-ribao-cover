@@ -1786,6 +1786,7 @@
     else if (p.decor) p.decor(ctx);
     if (p.post) p.post(ctx);
     layoutFix(p, lay, L, under);
+
     var __doc = {
       w: RT.w, h: RT.h, master: MAST,
       layers: under.filter(Boolean).concat(L.filter(Boolean))
