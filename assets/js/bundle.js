@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T04:10:53.647Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T04:15:36.662Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -670,7 +670,7 @@
         var ic0 = find(L, 'icon');
         if (ic0) merge(ic0, po ? { x: W / 2 - 54, y: 18, w: 108, h: 108 } : { x: 796, y: 212, w: 224, h: 224 });
         x.add(CV.S('b1', 'rect', { x: M, y: 612, w: 150, h: 4, color: t.accent }));
-        x.add(CV.T('bignum', (x.c.badge || '22') + '', { x: 900, y: 566, w: 200, size: 92, font: 'impact', color: t.accent, align: 'right', rot: 0 }));
+        x.add(CV.T('bignum', (x.c.badge || '22') + '', { x: 900, y: 604, w: 200, size: 92, font: 'impact', color: t.accent, align: 'right', rot: 0 }));
       }
     },
     /* 9 —— 小心鸦：柔和渐变 ---------------------------- */
@@ -707,12 +707,18 @@
         x.add(CV.S('b3', 'rect', { x: po ? 880 : 766, y: po ? 590 : 542, w: po ? 560 : 690, h: 3, color: t.ink, rot: -13, opacity: .5 }));
         x.add(CV.S('ring', 'ring', { x: po ? 848 : 760, y: po ? 132 : 96, w: 236, h: 236, color: 'transparent', bw: 16, bc: t.ink, opacity: .92 }));
         x.add(CV.S('wedge', 'wedge', { x: 0, y: 0, w: 230, h: 230, color: t.ink, opacity: .07 }));
-        x.add(CV.S('bar', 'rect', { x: 1044, y: 0, w: 7, h: H, color: t.ink, opacity: .8 }));
+        /* 竖线从日期下方开始，别把右上角日期劈开 */
+        x.add(CV.S('bar', 'rect', { x: 1044, y: 320, w: 7, h: H - 320, color: t.ink, opacity: .8 }));
         x.add(CV.T('num', (x.c.badge || ''), { x: 700, y: po ? 596 : 570, w: 320, size: 104, font: 'impact', color: t.ink, align: 'center', rot: -6, opacity: .92 }));
         var ic = find(L, 'icon');
         if (ic) merge(ic, po ? { x: W / 2 - 80, y: 380, w: 160, h: 160 } : { x: 846, y: 96, w: 172, h: 172, opacity: 1 });
         var ti = find(L, 'title');
         if (ti) merge(ti, { y: 168, w: 620, size: 84 });
+        /* 日期别被右侧竖线切到 */
+        var dt = find(L, 'date');
+        if (dt) merge(dt, { x: 884, w: 220 });
+        var kb = find(L, 'kicker');
+        if (kb) merge(kb, { w: 760 });
       }
     },
     /* 11 —— 包豪斯 ------------------------------------- */
