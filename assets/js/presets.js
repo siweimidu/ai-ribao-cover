@@ -521,6 +521,11 @@
           if (sq) merge(sq, { x: 424, w: 452, align: 'left', color: '#f6f2e9' });
           var dq = find(L, 'date');
           if (dq) merge(dq, { color: '#f6f2e9' });
+          /* 竖版会把黑色底带拉高，落在带里的页脚要改成米白，否则黑底黑字看不见 */
+          var fq = find(L, 'foot');
+          if (fq && (fq.y || 0) >= 600) merge(fq, { color: '#f6f2e9' });
+          var kq = find(L, 'kicker');
+          if (kq && (kq.y || 0) >= 600) merge(kq, { color: '#f6f2e9' });
         }
         var fl = find(L, 'footline');
         if (fl) merge(fl, { opacity: 0 });

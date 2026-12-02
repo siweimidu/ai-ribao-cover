@@ -13,7 +13,7 @@ const res = await p.evaluate(async () => {
   const styles = CV.STYLES.filter(s => s.engine !== 'skill')
     .filter(s => !(CV.styleCaps && CV.styleCaps(s.id).allowOverlap))
     .map(s => s.id);   /* 声明了 qaOverlap 的风格：叠放是设计，别当缺陷 */
-  const layouts = ['hero', 'feature', 'split'];
+  const layouts = ['hero', 'feature', 'split', 'stack'];
   const ratios = ['169', '43', 'square', '916'];
   const rows = [];
   function box(el) { const r = el.getBoundingClientRect(); return { x: r.left, y: r.top, w: r.width, h: r.height, r: r.right, b: r.bottom }; }
