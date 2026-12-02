@@ -117,7 +117,7 @@
       ],
       iconCount: '',
       bg: DEFAULT_BG[layout] || '17-skeuomorphism',
-      tone: '', gradientTone: '', off: {}
+      tone: '', gradientTone: '', off: {}, bgOpacity: 1
     };
     /* duo：上下两组「大图标 + 标题」，每组 2–3 行；tune 是版式参数（图标大小/行距/描边） */
     if (layout === 'duo') {
@@ -129,7 +129,7 @@
   };
 
   var CARRY = ['title', 'brand', 'product', 'kicker', 'date', 'issue', 'header', 'icon', 'heroIcon',
-    'tone', 'gradientTone', 'bg', '__bgData', 'icons', 'iconCount', 'off', 'id', 'a', 'b', 'tune'];
+    'tone', 'gradientTone', 'bg', 'bgOpacity', '__bgData', 'icons', 'iconCount', 'off', 'id', 'a', 'b', 'tune'];
   /* 每种版式有哪些可位移的块：换版式时把不存在的清掉，免得残留一份看不见的偏移 */
   var BADGE_KEYS = ['badge0', 'badge1', 'badge2', 'badge3', 'badge4', 'badge5', 'badge6', 'badge7', 'badge8'];
   CV.SK_KEYS_OF = {
@@ -214,6 +214,7 @@
       product: sk.product || lines[lines.length - 1] || '',
       kicker: sk.kicker
     };
+    if (sk.bgOpacity != null && sk.bgOpacity !== '') d.bgOpacity = Math.max(0, Math.min(1, Number(sk.bgOpacity)));
     if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) d.iconCount = Number(sk.iconCount);
     /* duo：两组各自一个图标 + 2–3 行标题；字段缺失时用主标题拆成上下两半兜底 */
     if (d.layout === 'duo') {

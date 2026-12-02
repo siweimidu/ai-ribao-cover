@@ -140,7 +140,8 @@ function parseDate(d){
 }
 
 /* ---------- duo：每组标题的行文本 ----------
-   取值顺序：a.lines / a.title / a.titleLines。单条长句自动折成两行；最多三行，超出截断。 */
+   取值顺序：a.lines / a.title / a.titleLines。**按用户给的行照排**，不自动折行
+   （要折行由 tune.wrap='auto' 显式开启）；最多三行，超出截断。 */
 function duoLines(side){
   if (!side) return ['', ''];
   const raw = Array.isArray(side.lines) ? side.lines
@@ -148,29 +149,34 @@ function duoLines(side){
     : (typeof side.lines === 'string' ? side.lines
     : (typeof side.title === 'string' ? side.title : ''));
   let lines = (Array.isArray(raw) ? raw : [raw]).map(s => String(s).trim()).filter(Boolean);
-  if (lines.length === 1) lines = splitTwo(lines[0]);
   if (lines.length > 3) { console.warn('duo 标题超过三行，已截断：' + lines.length); lines = lines.slice(0, 3); }
   while (lines.length < 2) lines.push('');
   return lines;
 }
-/* 单行 → 两行：优先在正中附近的光标处断开，其次按中点（不切开英文单词） */
+/* 单行 → 两行：优先在正中附近的空格断开；没有空格时取离中点最近、
+   且**不切断英文/数字/小数点串**的位置（"GLM5.3灰度推送" 只能断成 "GLM5.3|灰度推送"） */
 function splitTwo(s){
   const t = String(s).trim();
   if (t.length < 9) return [t];
+  const isTok = ch => /[A-Za-z0-9.\-]/.test(ch);
   const mid = Math.ceil(t.length / 2);
+  const cut2 = c => { const a = t.slice(0, c).trim(), b = t.slice(c).trim(); return b ? [a, b] : [a]; };
   let cut = -1, best = 1e9;
   for (let i = 1; i < t.length; i++) {
     if (!/\s/.test(t[i])) continue;
     const d = Math.abs(i - mid);
     if (d < best) { best = d; cut = i; }
   }
-  if (cut < 0 || best > Math.ceil(t.length * 0.3)) {
-    cut = mid;
-    while (cut > 1 && /[A-Za-z0-9.\-]/.test(t[cut - 1]) && /[A-Za-z0-9.\-]/.test(t[cut])) cut--;
-    if (cut <= 1) cut = mid;
+  if (cut > 0 && best <= Math.ceil(t.length * 0.3)) return cut2(cut);
+  let bCut = -1, bScore = 1e9;
+  for (let i = 1; i < t.length; i++) {
+    if (isTok(t[i - 1]) && isTok(t[i])) continue;          /* 不许切开 GLM5.3 / GPT-6 这类 token */
+    const d = Math.abs(i - mid);
+    const soft = /[，。、！？：；,.!?:;）》】\s]/.test(t[i - 1]) ? 2.5 : 0;
+    const score = d - soft;
+    if (score < bScore) { bScore = score; bCut = i; }
   }
-  const a = t.slice(0, cut).trim(), b = t.slice(cut).trim();
-  return b ? [a, b] : [a];
+  return cut2(bCut > 0 ? bCut : mid);
 }
 
 const RATIO_SIZES = { '169': [1920, 1080], '916': [1080, 1920], '43': [1440, 1080], '11': [1080, 1080], '34': [1080, 1440], '1610': [1920, 1200], '67': [1080, 1260] };
@@ -188,6 +194,9 @@ function renderCover(data){
   bg.style.backgroundImage = data.__bgData
     ? `url("${data.__bgData}")`
     : `url("${encodeURI('assets/backgrounds/' + data.bg + '.png')}")`;
+  if (data.bgOpacity != null && data.bgOpacity !== '') {
+    bg.style.opacity = String(Math.max(0, Math.min(1, Number(data.bgOpacity))));
+  }
   stage.appendChild(bg);
 
   const primaryIcon = data.icon;
@@ -312,7 +321,7 @@ function renderCover(data){
       headFrac: .170, marginBottom: .014, leftFrac: .018, iconH: .400, iconMaxW: .250,
       gapFrac: .022, rightFrac: .030, gapK: 1.58,
       strokeFront: .16, strokeHalo: .10,
-      wrap: 'auto',      // auto | always | never
+      wrap: 'never',     // never：按用户给的行照排（默认）| auto：装不下时自动折两行 | always
       plate: 'none'      // 默认不加衬底；可选 paper|white|ink|mist|sepia 或 #rrggbb
     }, data.tune || {});
     const gapK = T.gapK;

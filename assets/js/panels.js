@@ -1840,6 +1840,25 @@
     return ta;
   }
 
+  /* 底纹浓度：写 doc.skill.bgOpacity（0.15–1），默认 1 = 原样 */
+  function bgOpacityCtl(sk) {
+    var cur = (sk.bgOpacity != null && sk.bgOpacity !== '') ? Number(sk.bgOpacity) : 1;
+    return slider(cur, .15, 1, .01, function (v) { put('bgOpacity', v); },
+      function (v) { return Math.round(v * 100) + '%'; },
+      function (v) { App.commit(); });
+  }
+
+  /* 折行方式：照排 / 自动 */
+  function duoTuneSeg(sk) {
+    var t = sk.tune || {};
+    var cur = t.wrap === 'auto' ? 'auto' : 'never';
+    return seg([{ v: 'never', t: '照排' }, { v: 'auto', t: '自动折行' }], cur, function (v) {
+      CV.skSetTune('wrap', v, true);
+      App.commit();
+      Panels.syncInspector();
+    });
+  }
+
   function duoTuneCtl(sk, key, min, max, step) {
     var t = sk.tune || {};
     var cur = (t[key] != null) ? Number(t[key]) : DUO_TUNE_DEF[key];
@@ -1972,6 +1991,8 @@
         rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
         rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
         rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
+        rowField('底纹浓度', bgOpacityCtl(sk), '默认 100%（底纹原样铺满）· 嫌抢字可以调低'),
+        rowField('折行方式', duoTuneSeg(sk), '照排：你给几行就几行；自动：一行装不下才折两行'),
         rowField('图标大小', duoTuneCtl(sk, 'iconH', .18, .52, .01), '占画幅高度的比例 · 默认 34%'),
         rowField('图标最大宽', duoTuneCtl(sk, 'iconMaxW', .12, .40, .01), '防止长标题把图标挤扁 · 默认 24%'),
         rowField('两组间距', duoTuneCtl(sk, 'gapK', .80, 2.40, .02), '上下两组之间留多少 · 默认 1.55'),
@@ -1994,6 +2015,7 @@
         rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
 
         rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
+        rowField('底纹浓度', bgOpacityCtl(sk), '默认 100% · 嫌抢字可以调低'),
         rowField('图标数量', iconCountCtl(sk), '拖滑块或点 − / + · 右键圆阵里的图标可单独删'),
         rowField('圆阵图标', iconSlots(sk), '点槽位 → 去左侧图标库点一个；右键删掉这一枚'),
         rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),

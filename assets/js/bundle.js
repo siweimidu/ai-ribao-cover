@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T09:29:53.124Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T12:09:33.639Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3059,7 +3059,7 @@ CV.SK = {
       ],
       iconCount: '',
       bg: DEFAULT_BG[layout] || '17-skeuomorphism',
-      tone: '', gradientTone: '', off: {}
+      tone: '', gradientTone: '', off: {}, bgOpacity: 1
     };
     /* duo：上下两组「大图标 + 标题」，每组 2–3 行；tune 是版式参数（图标大小/行距/描边） */
     if (layout === 'duo') {
@@ -3071,7 +3071,7 @@ CV.SK = {
   };
 
   var CARRY = ['title', 'brand', 'product', 'kicker', 'date', 'issue', 'header', 'icon', 'heroIcon',
-    'tone', 'gradientTone', 'bg', '__bgData', 'icons', 'iconCount', 'off', 'id', 'a', 'b', 'tune'];
+    'tone', 'gradientTone', 'bg', 'bgOpacity', '__bgData', 'icons', 'iconCount', 'off', 'id', 'a', 'b', 'tune'];
   /* 每种版式有哪些可位移的块：换版式时把不存在的清掉，免得残留一份看不见的偏移 */
   var BADGE_KEYS = ['badge0', 'badge1', 'badge2', 'badge3', 'badge4', 'badge5', 'badge6', 'badge7', 'badge8'];
   CV.SK_KEYS_OF = {
@@ -3156,6 +3156,7 @@ CV.SK = {
       product: sk.product || lines[lines.length - 1] || '',
       kicker: sk.kicker
     };
+    if (sk.bgOpacity != null && sk.bgOpacity !== '') d.bgOpacity = Math.max(0, Math.min(1, Number(sk.bgOpacity)));
     if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) d.iconCount = Number(sk.iconCount);
     /* duo：两组各自一个图标 + 2–3 行标题；字段缺失时用主标题拆成上下两半兜底 */
     if (d.layout === 'duo') {
@@ -4394,7 +4395,8 @@ function parseDate(d){
 }
 
 /* ---------- duo：每组标题的行文本 ----------
-   取值顺序：a.lines / a.title / a.titleLines。单条长句自动折成两行；最多三行，超出截断。 */
+   取值顺序：a.lines / a.title / a.titleLines。**按用户给的行照排**，不自动折行
+   （要折行由 tune.wrap='auto' 显式开启）；最多三行，超出截断。 */
 function duoLines(side){
   if (!side) return ['', ''];
   const raw = Array.isArray(side.lines) ? side.lines
@@ -4402,29 +4404,34 @@ function duoLines(side){
     : (typeof side.lines === 'string' ? side.lines
     : (typeof side.title === 'string' ? side.title : ''));
   let lines = (Array.isArray(raw) ? raw : [raw]).map(s => String(s).trim()).filter(Boolean);
-  if (lines.length === 1) lines = splitTwo(lines[0]);
   if (lines.length > 3) { console.warn('duo 标题超过三行，已截断：' + lines.length); lines = lines.slice(0, 3); }
   while (lines.length < 2) lines.push('');
   return lines;
 }
-/* 单行 → 两行：优先在正中附近的光标处断开，其次按中点（不切开英文单词） */
+/* 单行 → 两行：优先在正中附近的空格断开；没有空格时取离中点最近、
+   且**不切断英文/数字/小数点串**的位置（"GLM5.3灰度推送" 只能断成 "GLM5.3|灰度推送"） */
 function splitTwo(s){
   const t = String(s).trim();
   if (t.length < 9) return [t];
+  const isTok = ch => /[A-Za-z0-9.\-]/.test(ch);
   const mid = Math.ceil(t.length / 2);
+  const cut2 = c => { const a = t.slice(0, c).trim(), b = t.slice(c).trim(); return b ? [a, b] : [a]; };
   let cut = -1, best = 1e9;
   for (let i = 1; i < t.length; i++) {
     if (!/\s/.test(t[i])) continue;
     const d = Math.abs(i - mid);
     if (d < best) { best = d; cut = i; }
   }
-  if (cut < 0 || best > Math.ceil(t.length * 0.3)) {
-    cut = mid;
-    while (cut > 1 && /[A-Za-z0-9.\-]/.test(t[cut - 1]) && /[A-Za-z0-9.\-]/.test(t[cut])) cut--;
-    if (cut <= 1) cut = mid;
+  if (cut > 0 && best <= Math.ceil(t.length * 0.3)) return cut2(cut);
+  let bCut = -1, bScore = 1e9;
+  for (let i = 1; i < t.length; i++) {
+    if (isTok(t[i - 1]) && isTok(t[i])) continue;          /* 不许切开 GLM5.3 / GPT-6 这类 token */
+    const d = Math.abs(i - mid);
+    const soft = /[，。、！？：；,.!?:;）》】\s]/.test(t[i - 1]) ? 2.5 : 0;
+    const score = d - soft;
+    if (score < bScore) { bScore = score; bCut = i; }
   }
-  const a = t.slice(0, cut).trim(), b = t.slice(cut).trim();
-  return b ? [a, b] : [a];
+  return cut2(bCut > 0 ? bCut : mid);
 }
 
 const RATIO_SIZES = { '169': [1920, 1080], '916': [1080, 1920], '43': [1440, 1080], '11': [1080, 1080], '34': [1080, 1440], '1610': [1920, 1200], '67': [1080, 1260] };
@@ -4442,6 +4449,9 @@ function renderCover(data){
   bg.style.backgroundImage = data.__bgData
     ? `url("${data.__bgData}")`
     : `url("${encodeURI('assets/backgrounds/' + data.bg + '.png')}")`;
+  if (data.bgOpacity != null && data.bgOpacity !== '') {
+    bg.style.opacity = String(Math.max(0, Math.min(1, Number(data.bgOpacity))));
+  }
   stage.appendChild(bg);
 
   const primaryIcon = data.icon;
@@ -4566,7 +4576,7 @@ function renderCover(data){
       headFrac: .170, marginBottom: .014, leftFrac: .018, iconH: .400, iconMaxW: .250,
       gapFrac: .022, rightFrac: .030, gapK: 1.58,
       strokeFront: .16, strokeHalo: .10,
-      wrap: 'auto',      // auto | always | never
+      wrap: 'never',     // never：按用户给的行照排（默认）| auto：装不下时自动折两行 | always
       plate: 'none'      // 默认不加衬底；可选 paper|white|ink|mist|sepia 或 #rrggbb
     }, data.tune || {});
     const gapK = T.gapK;
@@ -6610,6 +6620,25 @@ Promise.all([
     return ta;
   }
 
+  /* 底纹浓度：写 doc.skill.bgOpacity（0.15–1），默认 1 = 原样 */
+  function bgOpacityCtl(sk) {
+    var cur = (sk.bgOpacity != null && sk.bgOpacity !== '') ? Number(sk.bgOpacity) : 1;
+    return slider(cur, .15, 1, .01, function (v) { put('bgOpacity', v); },
+      function (v) { return Math.round(v * 100) + '%'; },
+      function (v) { App.commit(); });
+  }
+
+  /* 折行方式：照排 / 自动 */
+  function duoTuneSeg(sk) {
+    var t = sk.tune || {};
+    var cur = t.wrap === 'auto' ? 'auto' : 'never';
+    return seg([{ v: 'never', t: '照排' }, { v: 'auto', t: '自动折行' }], cur, function (v) {
+      CV.skSetTune('wrap', v, true);
+      App.commit();
+      Panels.syncInspector();
+    });
+  }
+
   function duoTuneCtl(sk, key, min, max, step) {
     var t = sk.tune || {};
     var cur = (t[key] != null) ? Number(t[key]) : DUO_TUNE_DEF[key];
@@ -6742,6 +6771,8 @@ Promise.all([
         rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
         rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
         rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
+        rowField('底纹浓度', bgOpacityCtl(sk), '默认 100%（底纹原样铺满）· 嫌抢字可以调低'),
+        rowField('折行方式', duoTuneSeg(sk), '照排：你给几行就几行；自动：一行装不下才折两行'),
         rowField('图标大小', duoTuneCtl(sk, 'iconH', .18, .52, .01), '占画幅高度的比例 · 默认 34%'),
         rowField('图标最大宽', duoTuneCtl(sk, 'iconMaxW', .12, .40, .01), '防止长标题把图标挤扁 · 默认 24%'),
         rowField('两组间距', duoTuneCtl(sk, 'gapK', .80, 2.40, .02), '上下两组之间留多少 · 默认 1.55'),
@@ -6764,6 +6795,7 @@ Promise.all([
         rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
 
         rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
+        rowField('底纹浓度', bgOpacityCtl(sk), '默认 100% · 嫌抢字可以调低'),
         rowField('图标数量', iconCountCtl(sk), '拖滑块或点 − / + · 右键圆阵里的图标可单独删'),
         rowField('圆阵图标', iconSlots(sk), '点槽位 → 去左侧图标库点一个；右键删掉这一枚'),
         rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
