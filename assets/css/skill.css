@@ -52,6 +52,25 @@
 .cv-skill .foot{position:absolute;left:76px;bottom:44px;z-index:20;font-family:'MiSans Bold','MiSans Heavy','CV-Heavy',sans-serif;font-size:22px;letter-spacing:2px;color:#243252;
   background:rgba(255,255,255,.72);padding:8px 16px;border-radius:4px;}
 
+/* ---------- duo layout（报纸风双图标版式） ---------- */
+.cv-skill.layout-duo .date-text{font-size:54px;top:20px;line-height:1.06;}
+.cv-skill.layout-duo .duo-icon{position:absolute;object-fit:contain;z-index:12;
+  image-rendering:-webkit-optimize-contrast;
+  filter:drop-shadow(0 0 4px rgba(255,255,255,.9)) drop-shadow(0 8px 14px rgba(25,30,45,.16));}
+.cv-skill .duo-title{position:absolute;overflow:visible;z-index:15;}
+.cv-skill .duo-title text{font-family:'MiSans Heavy','Microsoft YaHei',sans-serif;font-weight:900;
+  stroke-linejoin:round;stroke-linecap:round;letter-spacing:-1px;text-anchor:start;dominant-baseline:auto;}
+.cv-skill .duo-title .halo{fill:#ffffff;stroke:#ffffff;opacity:1;}
+.cv-skill .duo-title .front{fill:#ffc21a;stroke:#151515;paint-order:stroke;}
+/* duo 报头缩小、给标题留间距（只作用于 duo，不动 press/swiss） */
+.cv-skill.layout-duo .header{top:42px;left:64px;}
+.cv-skill.layout-duo .datebox{width:300px;height:190px;}
+.cv-skill.layout-duo .date-text{font-size:76px;top:16px;line-height:1.04;letter-spacing:2px;left:0;width:100%;text-align:center;}
+.cv-skill.layout-duo .masthead{left:430px;top:16px;}
+.cv-skill.ratio-43.layout-duo .header{top:40px;left:60px;}
+.cv-skill.ratio-43.layout-duo .datebox{width:250px;height:165px;}
+.cv-skill.ratio-43.layout-duo .date-text{font-size:62px;top:16px;}
+
 /* ---------- swiss layout ---------- */
 .cv-skill.layout-swiss .bg{opacity:.20;filter:saturate(.55) brightness(1.08);}
 .cv-skill .swiss-grad{position:absolute;inset:0;z-index:1;}

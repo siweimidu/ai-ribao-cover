@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T08:53:06.778Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T09:29:53.124Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -1443,7 +1443,16 @@
       t: { ink: '#101114', orange: '#e8612a', navy: '#1f2c4e', blue: '#2f6bff' },
       bg: 'linear-gradient(45deg,rgba(47,107,255,.4) 0%,rgba(47,107,255,.12) 24%,#ffffff 50%,#ffffff 62%,rgba(47,107,255,.11) 78%,rgba(47,107,255,.34) 100%)', dark: false,
       title: { font: 'heavy', size: 132, weight: 900, lh: 1.02, ls: -.03, color: '#101114', fit: true }
-    }
+    },
+
+    /* 28 —— 双图标报纸（cover-studio duo，像素级对齐 skills 真源） */
+    {
+      id: 'duo', name: '双图标报纸', sub: 'skills · duo · 报头居中 + 上下两组大图标',
+      engine: 'skill', sk: 'duo',
+      t: { ink: '#14100a', orange: '#e8612a', yellow: '#ffc21a', navy: '#1f2c4e' },
+      bg: '#efe9dc', dark: false,
+      title: { font: 'heavy', size: 96, weight: 900, lh: 1.06, ls: -.02, color: '#ffc21a', fit: true }
+    },
 
   ];
 
@@ -3035,7 +3044,7 @@ CV.SK = {
   /* ---------- 数据 ---------- */
   CV.skillDefaults = function (layout) {
     layout = layout || 'press';
-    return {
+    var base = {
       layout: layout, ratio: '169',
       title: 'GLM5.3\n灰度推送',
       brand: '智谱 AI', product: 'GLM5.3',
@@ -3052,15 +3061,23 @@ CV.SK = {
       bg: DEFAULT_BG[layout] || '17-skeuomorphism',
       tone: '', gradientTone: '', off: {}
     };
+    /* duo：上下两组「大图标 + 标题」，每组 2–3 行；tune 是版式参数（图标大小/行距/描边） */
+    if (layout === 'duo') {
+      base.a = { icon: '智谱 AI/智谱 AI/symbol-color', lines: ['GLM5.3', '灰度推送'] };
+      base.b = { icon: 'OpenAI/OpenAI/symbol-color', lines: ['GPT-5.3', '全面开放'] };
+      base.tune = {};
+    }
+    return base;
   };
 
   var CARRY = ['title', 'brand', 'product', 'kicker', 'date', 'issue', 'header', 'icon', 'heroIcon',
-    'tone', 'gradientTone', 'bg', '__bgData', 'icons', 'iconCount', 'off', 'id'];
+    'tone', 'gradientTone', 'bg', '__bgData', 'icons', 'iconCount', 'off', 'id', 'a', 'b', 'tune'];
   /* 每种版式有哪些可位移的块：换版式时把不存在的清掉，免得残留一份看不见的偏移 */
   var BADGE_KEYS = ['badge0', 'badge1', 'badge2', 'badge3', 'badge4', 'badge5', 'badge6', 'badge7', 'badge8'];
   CV.SK_KEYS_OF = {
     press: ['masthead', 'date', 'hero', 'title'].concat(BADGE_KEYS),
-    swiss: ['masthead', 'date', 'icons', 'brand', 'product', 'rule', 'kicker'].concat(BADGE_KEYS)
+    swiss: ['masthead', 'date', 'icons', 'brand', 'product', 'rule', 'kicker'].concat(BADGE_KEYS),
+    duo: ['masthead', 'date', 'duoiconA', 'duoiconB', 'duotitleA', 'duotitleB'].concat(BADGE_KEYS)
   };
 
   CV.composeSkill = function (style, content, ratio, prev) {
@@ -3088,7 +3105,7 @@ CV.SK = {
       return {
         v: CV.VERSION, pv: CV.PRESET_VERSION, w: RTp.w, h: RTp.h, ratio: RTp.id, engine: 'skill',
         style: style.id || (layout === 'press' ? 'press' : 'swiss2'), layout: layout,
-        bg: layout === 'press' ? '#efe9dc' : '#ffffff',
+        bg: (layout === 'press' || layout === 'duo') ? '#efe9dc' : '#ffffff',
         tokens: {}, rgb: 20, content: content, layers: [], skill: sk
       };
     }
@@ -3110,7 +3127,7 @@ CV.SK = {
     return {
       v: CV.VERSION, pv: CV.PRESET_VERSION, w: RT.w, h: RT.h, ratio: RT.id, engine: 'skill',
       style: style.id || 'skill_press', layout: layout,
-      bg: layout === 'press' ? '#efe9dc' : '#ffffff',
+      bg: (layout === 'press' || layout === 'duo') ? '#efe9dc' : '#ffffff',
       tokens: {}, rgb: 20, content: content, layers: [], skill: sk
     };
   };
@@ -3140,6 +3157,17 @@ CV.SK = {
       kicker: sk.kicker
     };
     if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) d.iconCount = Number(sk.iconCount);
+    /* duo：两组各自一个图标 + 2–3 行标题；字段缺失时用主标题拆成上下两半兜底 */
+    if (d.layout === 'duo') {
+      var la = CV.duoLines(sk.a), lb = CV.duoLines(sk.b);
+      var half = Math.ceil(lines.length / 2);
+      if (!la.length) la = lines.slice(0, half);
+      if (!lb.length) lb = lines.slice(half);
+      d.a = { icon: (sk.a && sk.a.icon) || sk.icon, lines: la };
+      d.b = { icon: (sk.b && sk.b.icon) || (sk.icons && sk.icons[0]) || sk.icon, lines: lb };
+      d.tune = sk.tune || {};
+      d.iconCount = 2;
+    }
     return d;
   };
 
@@ -3149,7 +3177,7 @@ CV.SK = {
   };
   CV.skillDocFromItem = function (item, styleId) {
     item = item || {};
-    var layout = item.layout === 'swiss' ? 'swiss' : 'press';
+    var layout = item.layout === 'swiss' ? 'swiss' : (item.layout === 'duo' ? 'duo' : 'press');
     var ratio = item.ratio || '11';
     var sk = CV.skillDefaults(layout);
     sk.ratio = ratio;
@@ -3165,6 +3193,11 @@ CV.SK = {
     if (item.icon) sk.icon = item.icon;
     sk.heroIcon = item.heroIcon || '';
     sk.icons = (item.icons || []).slice(0, 8);
+    if (layout === 'duo') {
+      if (item.a) sk.a = { icon: item.a.icon || sk.icon, lines: (item.a.lines || []).slice(0, 3) };
+      if (item.b) sk.b = { icon: item.b.icon || sk.icon, lines: (item.b.lines || []).slice(0, 3) };
+      if (item.tune) sk.tune = item.tune;
+    }
     sk.iconCount = (item.iconCount === undefined || item.iconCount === null) ? '' : item.iconCount;
     sk.bg = item.bg || DEFAULT_BG[layout];
     sk.__bgData = item.bgImage || item.backgroundImage || '';
@@ -3175,7 +3208,7 @@ CV.SK = {
     return {
       v: CV.VERSION, pv: CV.PRESET_VERSION, w: RT.w, h: RT.h, ratio: RT.id, engine: 'skill',
       style: styleId || (layout === 'press' ? 'press' : 'swiss2'), layout: layout,
-      bg: layout === 'press' ? '#efe9dc' : '#ffffff',
+      bg: (layout === 'press' || layout === 'duo') ? '#efe9dc' : '#ffffff',
       tokens: {}, rgb: 20, content: {}, layers: [], skill: sk
     };
   };
@@ -3229,7 +3262,7 @@ CV.SK = {
     var root = document.createElement('div');
     root.className = 'cv cv-skill-root' + (opts.edit ? ' cv-edit' : '');
     root.style.cssText = 'position:relative;overflow:hidden;width:' + doc.w + 'px;height:' + doc.h + 'px;' +
-      'background:' + (sk.layout === 'press' ? '#efe9dc' : '#ffffff');
+      'background:' + ((sk.layout === 'press' || sk.layout === 'duo') ? '#efe9dc' : '#ffffff');
 
     var st = STAGE;
     st.style.transformOrigin = '0 0';
@@ -3423,6 +3456,9 @@ CV.SK = {
     });
     /* 圆阵里每一枚单独可拖、可缩放 */
     st.querySelectorAll('.badge').forEach(function (b, i) { b.dataset.sk = 'badge' + i; });
+    /* duo：两个大图标、两条标题各自成块（可拖/可缩/可隐藏/可再加一个） */
+    st.querySelectorAll('.duo-icon').forEach(function (n, i) { if (!n.dataset.sk) n.dataset.sk = 'duoicon' + (i ? 'B' : 'A'); });
+    st.querySelectorAll('.duo-title').forEach(function (n, i) { if (!n.dataset.sk) n.dataset.sk = 'duotitle' + (i ? 'B' : 'A'); });
   }
 
   function applyHides(st, hide) {
@@ -3447,7 +3483,8 @@ CV.SK = {
   };
   /* 这套版式里实际渲染出来的每个元素，都能「再加一个」——克隆原元素，保证一模一样 */
   CV.SK_BLOCK_LABEL = { date: '日期票据', masthead: '报头', hero: '主视觉图标', title: '主标题',
-    brand: '品牌名', product: '产品名', rule: '色条', kicker: '副标行', icons: '图标圆阵', badge: '圆阵徽章' };
+    brand: '品牌名', product: '产品名', rule: '色条', kicker: '副标行', icons: '图标圆阵', badge: '圆阵徽章',
+    duoiconA: '上组大图标', duoiconB: '下组大图标', duotitleA: '上组标题', duotitleB: '下组标题' };
   CV.skListBlocks = function () {
     var st = document.querySelector('.cv-skill');
     if (!st) return [];
@@ -3812,6 +3849,13 @@ CV.SK = {
       App.apply(); App.commit();
       return '主图标';
     }
+    if (pick && /^duoicon[AB]$/.test(pick.key)) {
+      var sd = pick.key === 'duoiconB' ? 'b' : 'a';
+      sk[sd] = sk[sd] || {};
+      sk[sd].icon = path;
+      App.apply(); App.commit();
+      return sd === 'b' ? '下组大图标' : '上组大图标';
+    }
     if ((sk.layout || 'press') === 'swiss') {
       sk.icons = (sk.icons || []).filter(Boolean).concat([path]).slice(0, 8);
       sk.iconCount = '';
@@ -3961,6 +4005,9 @@ CV.SK = {
   }
 
   CV.skEdit = function (key) {
+    /* duo 的标题不是单个字段，是 a.lines / b.lines 两条数组 */
+    var dk = /^duotitle([AB])$/.exec(key);
+    if (dk) { CV.skEditDuo(dk[1] === 'B' ? 'b' : 'a'); return; }
     var field = FIELD_OF[key];
     var App = window.App;
     var hit = null;
@@ -4053,7 +4100,8 @@ CV.SK = {
   CV.__skFieldOf = FIELD_OF;
   CV.SK_LABEL = {
     date: '日期票据', masthead: '报头', hero: '主图标', title: '主标题', icons: '图标圆阵',
-    brand: '品牌名', product: '产品名', rule: '色条', kicker: '副标行'
+    brand: '品牌名', product: '产品名', rule: '色条', kicker: '副标行',
+    duoiconA: '上组大图标', duoiconB: '下组大图标', duotitleA: '上组标题', duotitleB: '下组标题'
   };
 
   var PAD_POOL = ['OpenAI/OpenAI/symbol-color', 'Anthropic/Claude/symbol-color', 'Google/Gemini/symbol-color',
@@ -4119,6 +4167,86 @@ CV.SK = {
     else App.doc.skill[field] = value;
     if (App.schedule) App.schedule(); else if (App.apply) App.apply();   /* 打字时按帧合并重排 */
     if (commit) App.commit();
+  };
+
+  /* ---------- duo（双图标报纸）专用：两组标题 / 两个图标 / 版式参数 ---------- */
+  CV.duoLines = function (side) {
+    if (!side) return [];
+    var raw = side.lines != null ? side.lines : side.title;
+    var arr = Array.isArray(raw) ? raw.slice() : String(raw == null ? '' : raw).split('\n');
+    return arr.map(function (s) { return String(s).trim(); }).filter(Boolean).slice(0, 3);
+  };
+
+  CV.skSetDuo = function (side, text, commit) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var k = side === 'b' ? 'b' : 'a';
+    var sk = App.doc.skill;
+    sk[k] = sk[k] || {};
+    sk[k].lines = String(text == null ? '' : text).split('\n')
+      .map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 3);
+    if (App.schedule) App.schedule(); else if (App.apply) App.apply();
+    if (commit) App.commit();
+  };
+
+  CV.skSetDuoIcon = function (side, icon, commit) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var k = side === 'b' ? 'b' : 'a';
+    var sk = App.doc.skill;
+    sk[k] = sk[k] || {};
+    sk[k].icon = icon;
+    if (App.apply) App.apply();
+    if (commit) App.commit();
+  };
+
+  /* tune 的键：headFrac / iconH / iconMaxW / strokeFront / strokeHalo / gapK / maxSize */
+  CV.skSetTune = function (name, value, commit) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var sk = App.doc.skill;
+    sk.tune = sk.tune || {};
+    if (value === '' || value == null) delete sk.tune[name];
+    else sk.tune[name] = value;
+    if (App.schedule) App.schedule(); else if (App.apply) App.apply();
+    if (commit) App.commit();
+  };
+
+  CV.skEditDuo = function (side) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var key = side === 'b' ? 'duotitleB' : 'duotitleA';
+    var el0 = CV.skillEl(key);
+    var box = CV.skillRect(el0);
+    if (!box) { App.toast && App.toast('这一组还没渲染出来', 'err'); return; }
+    closeEditor();
+    var rootEl = document.querySelector('.cv-skill-root');
+    var rr = rootEl.getBoundingClientRect();
+    var sx = rr.width / rootEl.offsetWidth;
+    var cur = CV.duoLines(App.doc.skill[side === 'b' ? 'b' : 'a']);
+    var ta = document.createElement('textarea');
+    ta.dataset.skEdit = key;
+    ta.value = cur.join('\n');
+    ta.style.cssText = 'position:fixed;z-index:9999;left:' + (rr.left + box.x * sx) + 'px;top:' + (rr.top + box.y * sx) +
+      'px;width:' + Math.max(260, box.w * sx) + 'px;min-height:' + Math.max(72, Math.min(300, box.h * sx)) +
+      'px;font:600 15px/1.5 system-ui,sans-serif;padding:8px 10px;border:2px solid #2f6bff;border-radius:6px;' +
+      'background:#fff;color:#101114;box-shadow:0 8px 30px rgba(0,0,0,.18);resize:both;';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    App.editing = true; editor = ta;
+    var done = function (ok) {
+      var v = ta.value;
+      closeEditor();
+      if (!ok) return;
+      CV.skSetDuo(side, v, true);
+      if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
+    };
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); done(false); }
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); done(true); }
+      e.stopPropagation();
+    });
+    ta.addEventListener('blur', function () { done(true); });
   };
 })();
 
@@ -4265,6 +4393,40 @@ function parseDate(d){
   return [m[1], m[2].padStart(2,'0') + '-' + m[3].padStart(2,'0')];
 }
 
+/* ---------- duo：每组标题的行文本 ----------
+   取值顺序：a.lines / a.title / a.titleLines。单条长句自动折成两行；最多三行，超出截断。 */
+function duoLines(side){
+  if (!side) return ['', ''];
+  const raw = Array.isArray(side.lines) ? side.lines
+    : Array.isArray(side.title) ? side.title
+    : (typeof side.lines === 'string' ? side.lines
+    : (typeof side.title === 'string' ? side.title : ''));
+  let lines = (Array.isArray(raw) ? raw : [raw]).map(s => String(s).trim()).filter(Boolean);
+  if (lines.length === 1) lines = splitTwo(lines[0]);
+  if (lines.length > 3) { console.warn('duo 标题超过三行，已截断：' + lines.length); lines = lines.slice(0, 3); }
+  while (lines.length < 2) lines.push('');
+  return lines;
+}
+/* 单行 → 两行：优先在正中附近的光标处断开，其次按中点（不切开英文单词） */
+function splitTwo(s){
+  const t = String(s).trim();
+  if (t.length < 9) return [t];
+  const mid = Math.ceil(t.length / 2);
+  let cut = -1, best = 1e9;
+  for (let i = 1; i < t.length; i++) {
+    if (!/\s/.test(t[i])) continue;
+    const d = Math.abs(i - mid);
+    if (d < best) { best = d; cut = i; }
+  }
+  if (cut < 0 || best > Math.ceil(t.length * 0.3)) {
+    cut = mid;
+    while (cut > 1 && /[A-Za-z0-9.\-]/.test(t[cut - 1]) && /[A-Za-z0-9.\-]/.test(t[cut])) cut--;
+    if (cut <= 1) cut = mid;
+  }
+  const a = t.slice(0, cut).trim(), b = t.slice(cut).trim();
+  return b ? [a, b] : [a];
+}
+
 const RATIO_SIZES = { '169': [1920, 1080], '916': [1080, 1920], '43': [1440, 1080], '11': [1080, 1080], '34': [1080, 1440], '1610': [1920, 1200], '67': [1080, 1260] };
 
 function renderCover(data){
@@ -4331,7 +4493,7 @@ function renderCover(data){
           ? fitSize(headTxt, 740, 105)
           : is67
             ? fitSize(headTxt, 740, 105)
-            : (data.layout === 'press' ? fitSize(headTxt, 1310, 155) : fitSize(headTxt, 1090, 140));
+            : ((data.layout === 'press' || data.layout === 'duo') ? fitSize(headTxt, 1310, 155) : fitSize(headTxt, 1090, 140));
   const mt = document.createElementNS('http://www.w3.org/2000/svg','text');
   mt.setAttribute('x','4'); mt.setAttribute('y', String(Math.round(mfs * 1.16))); mt.setAttribute('font-size', String(Math.round(mfs)));
   mt.textContent = headTxt;
@@ -4397,6 +4559,170 @@ function renderCover(data){
     });
     stage.appendChild(svg);
     window.__last.titleSize = Math.round(size); window.__last.titleLines = lines;
+  } else if (data.layout === 'duo') {
+    /* 版式：报头一条（水平居中）+ 上下等分两组，满版。每组 2–3 行。
+       字号两组统一；装不下时改断行，绝不挤压字形。衬底默认不加。 */
+    const T = Object.assign({
+      headFrac: .170, marginBottom: .014, leftFrac: .018, iconH: .400, iconMaxW: .250,
+      gapFrac: .022, rightFrac: .030, gapK: 1.58,
+      strokeFront: .16, strokeHalo: .10,
+      wrap: 'auto',      // auto | always | never
+      plate: 'none'      // 默认不加衬底；可选 paper|white|ink|mist|sepia 或 #rrggbb
+    }, data.tune || {});
+    const gapK = T.gapK;
+    const iconSize = Math.round(Math.min(ch * T.iconH, cw * T.iconMaxW));
+    const iconX = Math.round(cw * T.leftFrac);
+    const textLeft = Math.round(iconX + iconSize + cw * T.gapFrac);
+    const textW = Math.round(cw * (1 - T.rightFrac) - textLeft);
+    const bandTop = Math.round(ch * T.headFrac);
+    const bandBot = Math.round(ch * (1 - T.marginBottom));
+    const bandH = (bandBot - bandTop) / 2;
+    const rowY = [Math.round(bandTop + bandH / 2), Math.round(bandBot - bandH / 2)];
+    const perFontOf = (line) => Math.max(1, measure(line, 1000) / 1000);
+    const blockPer = (lines) => {
+      const w = lines.filter(Boolean).map(perFontOf);
+      return w.length ? Math.max.apply(null, w) : 1;
+    };
+    const joinText = (lines) => {
+      let out = '';
+      lines.filter(Boolean).forEach((l, i) => {
+        if (i && /[A-Za-z0-9]/.test(out.slice(-1)) !== /[A-Za-z0-9]/.test(l.charAt(0))) out += ' ';
+        out += l.trim();
+      });
+      return out;
+    };
+    const splitBalanced = (text) => {
+      const t = String(text).trim();
+      if (t.length < 5) return [t, ''];
+      let best = null;
+      for (let i = 1; i < t.length; i++) {
+        const p = t.slice(0, i), q = t.slice(i);
+        if (!p.trim() || !q.trim()) continue;
+        if (/[A-Za-z0-9.\-]/.test(p.slice(-1)) && /[A-Za-z0-9.\-]/.test(q.charAt(0))) continue;
+        const w = Math.max(measure(p, 100), measure(q, 100));
+        const soft = /[\s，。、！？：；,.!?:;）》】]/.test(p.slice(-1)) ? 1 : 1.28;
+        const score = w * soft;
+        if (!best || score < best.score) best = { score, lines: [p.trim(), q.trim()] };
+      }
+      return best ? best.lines : [t, ''];
+    };
+    const sides = [data.a, data.b].map((side, i) => {
+      const lines = duoLines(side);
+      return {
+        icon: (side && side.icon) || (i === 0 ? primary : (iconItems[1] || primary)),
+        lines,
+        bal: splitBalanced(joinText(lines))
+      };
+    });
+    const fitOf = (lines) => textW / blockPer(lines);
+    let pick = 0;
+    if (T.wrap === 'always') pick = 3;
+    else if (T.wrap !== 'never') {
+      let bestF = -1;
+      for (let mask = 0; mask < 4; mask++) {
+        const f0 = fitOf((mask & 1) ? sides[0].bal : sides[0].lines) * ((mask & 1) ? .80 : 1);
+        const f1 = fitOf((mask & 2) ? sides[1].bal : sides[1].lines) * ((mask & 2) ? .80 : 1);
+        const fv = Math.min(f0, f1);
+        if (fv > bestF) { bestF = fv; pick = mask; }
+      }
+    }
+    sides.forEach((sd, i) => { sd.final = (pick & (1 << i)) ? sd.bal : sd.lines; });
+    const nMax = Math.max.apply(null, sides.map(sd => sd.final.length));
+    let size = Math.min(
+      textW / Math.max.apply(null, sides.map(sd => blockPer(sd.final))),
+      (bandH * .96) / ((nMax - 1) * gapK + 1.0)
+    );
+    size = Math.max(40, Math.floor(size));
+    if (T.maxSize) size = Math.max(40, Math.min(size, T.maxSize));
+    const PLATE = {
+      paper: { c: '255,250,238', a: .88 }, white: { c: '255,255,255', a: .90 },
+      ink: { c: '22,19,16', a: .62 }, mist: { c: '198,214,232', a: .86 },
+      sepia: { c: '74,52,32', a: .58 }, none: null
+    };
+    const plateSpec = (() => {
+      const v = T.plate;
+      if (v === 'none' || v == null) return null;
+      if (PLATE[v]) return { c: PLATE[v].c, a: T.plateAlpha != null ? T.plateAlpha : PLATE[v].a };
+      const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(v).trim());
+      if (!m) return null;
+      return { c: parseInt(m[1],16) + ',' + parseInt(m[2],16) + ',' + parseInt(m[3],16), a: T.plateAlpha != null ? T.plateAlpha : .75 };
+    })();
+    sides.forEach((side, i) => {
+      const img = document.createElement('img');
+      img.className = 'duo-icon'; img.src = iconUrl(side.icon); img.alt = '';
+      img.style.width = iconSize + 'px';
+      img.style.height = iconSize + 'px';
+      img.style.left = iconX + 'px';
+      img.style.top = Math.round(rowY[i] - iconSize / 2) + 'px';
+      stage.appendChild(img);
+    });
+    const madeSvg = [];
+    const drawAll = (sz) => {
+      madeSvg.forEach(n => n.remove());
+      madeSvg.length = 0;
+      const padX = Math.round(sz * .30);
+      const padY = Math.round(sz * .26);
+      let maxRealW = 0;
+      sides.forEach((side, i) => {
+        const blockH = Math.ceil((side.final.length - 1) * sz * gapK + sz * 1.0);
+        let maxW = 0;
+        side.final.forEach(l => { if (l) maxW = Math.max(maxW, measure(l, sz)); });
+        maxW = Math.max(maxW, sz * 2);
+        const plateLeft = Math.max(iconX + iconSize + 18, textLeft - padX);
+        const svgW = Math.round(textLeft - plateLeft + maxW + padX);
+        const svgH = Math.round(blockH + padY * 2);
+        const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('class','duo-title');
+        svg.style.left = plateLeft + 'px';
+        svg.style.top = Math.round(rowY[i] - svgH / 2) + 'px';
+        svg.setAttribute('width', svgW);
+        svg.setAttribute('height', svgH);
+        svg.setAttribute('viewBox', '0 0 ' + svgW + ' ' + svgH);
+        stage.appendChild(svg);
+        madeSvg.push(svg);
+        if (plateSpec) {
+          [[0, 0, .22, .50], [padX * .5, padY * .5, .40, .34], [padX, padY, .55, .22]].forEach(layer => {
+            const gx = layer[0], gy = layer[1], k = layer[2], rk = layer[3];
+            const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+            rect.setAttribute('x', String(Math.round(gx)));
+            rect.setAttribute('y', String(Math.round(gy)));
+            rect.setAttribute('width', String(Math.round(svgW - gx * 2)));
+            rect.setAttribute('height', String(Math.round(svgH - gy * 2)));
+            rect.setAttribute('rx', String(Math.round(sz * rk)));
+            rect.setAttribute('fill', 'rgba(' + plateSpec.c + ',' + (plateSpec.a * k).toFixed(3) + ')');
+            svg.appendChild(rect);
+          });
+        }
+        const tx = textLeft - plateLeft;
+        side.final.forEach((line, j) => {
+          if (!line) return;
+          const yBase = padY + sz * .80 + j * sz * gapK;
+          ['halo','front'].forEach(kind => {
+            const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+            t.setAttribute('x', tx);
+            t.setAttribute('y', yBase);
+            t.setAttribute('font-size', sz);
+            t.setAttribute('class', kind);
+            t.setAttribute('stroke-width', kind === 'halo'
+              ? Math.max(10, sz * (T.strokeHalo != null ? T.strokeHalo : .10))
+              : Math.max(12, sz * (T.strokeFront != null ? T.strokeFront : .16)));
+            t.textContent = line;
+            svg.appendChild(t);
+            if (kind === 'front') { try { maxRealW = Math.max(maxRealW, t.getComputedTextLength()); } catch (e) {} }
+          });
+        });
+      });
+      return maxRealW;
+    };
+    let szFinal = size;
+    for (let k = 0; k < 4; k++) {
+      const realW = drawAll(szFinal);
+      if (!realW || realW + 8 <= textW) break;
+      szFinal = Math.max(40, Math.floor(szFinal * (textW - 8) / realW));
+    }
+    window.__last.titleSize = szFinal;
+    window.__last.wrap = pick === 0 ? 'user' : ('mask' + pick);
+    window.__last.duo = sides.map(sd => ({ icon: sd.icon, lines: sd.final, size: szFinal }));
   } else {
     const brand = document.createElement('div');
     brand.className = 'swiss-brand';
@@ -5076,6 +5402,16 @@ Promise.all([
   function placeIcon(ref, mode) {
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
       var path = CV.toSkillIcon(ref);
+      /* duo：两个大图标各有自己的槽位 */
+      if (App.iconSlot === 'duoA' || App.iconSlot === 'duoB') {
+        var sdD = App.iconSlot === 'duoB' ? 'b' : 'a';
+        App.doc.skill[sdD] = App.doc.skill[sdD] || {};
+        App.doc.skill[sdD].icon = path;
+        App.apply(); App.commit();
+        App.toast((sdD === 'b' ? '下组大图标' : '上组大图标') + '：' + CV.iconLabel(ref), 'ok');
+        if (window.Panels) Panels.syncInspector();
+        return;
+      }
       if (typeof App.iconSlot === 'number') {
         var arr = App.doc.skill.icons = (App.doc.skill.icons || []).filter(Boolean);
         if (App.iconSlot >= arr.length) { arr.push(path); App.iconSlot = arr.length - 1; }
@@ -5188,7 +5524,9 @@ Promise.all([
   var SK_TEXT_ROWS = {
     press: [['date', '日期票据'], ['masthead', '报头 · AI日报 | 第N期'], ['title', '主标题（黄字）'], ['hero', '主视觉图标']],
     swiss: [['date', '日期票据'], ['masthead', '报头 · AI日报 | 第N期'], ['brand', '品牌名'], ['product', '产品名'],
-            ['rule', '色条'], ['kicker', '副标行'], ['icons', '图标圆阵']]
+            ['rule', '色条'], ['kicker', '副标行'], ['icons', '图标圆阵']],
+    duo: [['date', '日期票据'], ['masthead', '报头 · AI日报 | 第N期'], ['duoiconA', '上组大图标'],
+          ['duotitleA', '上组标题'], ['duoiconB', '下组大图标'], ['duotitleB', '下组标题']]
   };
   function buildSkillTextPane(p) {
     var sk = App.doc.skill || {};
@@ -5305,7 +5643,7 @@ Promise.all([
     var tip = el('div', 'note');
     tip.innerHTML = '<b>skills 版式</b>：底色、渐变、纸张纹理都由真源决定，这里只留信息底纹与复位。';
     p.appendChild(tip);
-    p.appendChild(group('信息底纹（' + (sk.layout === 'press' ? 'press' : 'swiss') + '）', [bgSwatches(sk)]));
+    p.appendChild(group('信息底纹（' + (sk.layout === 'press' ? 'press' : sk.layout === 'duo' ? 'duo' : 'swiss') + '）', [bgSwatches(sk)]));
     var resetAll = el('button', 'btn sm', '复位全部位移与缩放');
     resetAll.type = 'button';
     resetAll.addEventListener('click', function () {
@@ -6245,6 +6583,41 @@ Promise.all([
     return wrap;
   }
 
+  /* ---------- duo（双图标报纸）面板控件 ---------- */
+  var DUO_TUNE_DEF = { iconH: .34, iconMaxW: .24, gapK: 1.55, strokeFront: .16, strokeHalo: .10 };
+
+  function duoIconSlots(sk) {
+    var wrap = el('div', 'sk-slots');
+    [['a', '上组'], ['b', '下组']].forEach(function (sd) {
+      var side = sd[0], nm = sd[1];
+      var slot = 'duo' + (side === 'b' ? 'B' : 'A');
+      var cur = (sk[side] && sk[side].icon) || sk.icon;
+      wrap.appendChild(iconChip(cur, nm + '大图标：' + String(cur || ''), App.iconSlot === slot, function () {
+        App.iconSlot = slot;
+        Panels.syncInspector();
+        App.toast('已选中「' + nm + '大图标」，去左侧图标库点一个', '');
+      }));
+    });
+    return wrap;
+  }
+
+  function duoLinesInput(sk, side) {
+    var ta = document.createElement('textarea');
+    ta.className = 'input'; ta.rows = 2;
+    ta.value = CV.duoLines(sk[side]).join('\n');
+    ta.addEventListener('input', function () { CV.skSetDuo(side, ta.value); });
+    ta.addEventListener('change', function () { App.commit(); });
+    return ta;
+  }
+
+  function duoTuneCtl(sk, key, min, max, step) {
+    var t = sk.tune || {};
+    var cur = (t[key] != null) ? Number(t[key]) : DUO_TUNE_DEF[key];
+    return slider(cur, min, max, step, function (v) { CV.skSetTune(key, v); },
+      function (v) { return Math.round(v * 100) / 100 + ''; },
+      function (v) { CV.skSetTune(key, v, true); App.commit(); });
+  }
+
   /* 数量：滑块 + − / + 三个入口 */
   /* 图标数量：与「缩放」同款——整条滑杆 + 右侧数值，没有 −/＋。
      9 档若用 step=1，拇指只在 9 个点之间跳，手感就是「一格一格卡」；
@@ -6349,24 +6722,57 @@ Promise.all([
       App.toast('已复位', 'ok');
     });
 
-    out.appendChild(group('skills · ' + (sk.layout === 'press' ? '报纸头版 press' : '极简圆阵 swiss'), [
-      rowField('主标题', ta, '一行一句 · press 主标题 / swiss 取第二行当产品名'),
-      rowField('品牌名', input(sk.brand, function (v) { put('brand', v); }), 'swiss 左侧大字'),
-      rowField('产品名', input(sk.product, function (v) { put('product', v); }), 'swiss 品牌色第二行'),
-      rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD'),
-      rowField('期号', num(sk.issue, function (v) { put('issue', v); }), '留空 = 按日期推算 · 现在 ' + CV.resolveIssue(sk)),
-      rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
-      rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
-      rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
+    var LAYOUT_NAME = { press: '报纸头版 press', swiss: '极简圆阵 swiss', duo: '双图标报纸 duo' };
+    var rows;
+    if (sk.layout === 'duo') {
+      var tuneReset = el('button', 'btn sm', '版式参数复位');
+      tuneReset.type = 'button';
+      tuneReset.addEventListener('click', function () {
+        App.doc.skill.tune = {};
+        App.apply(); App.commit();
+        Panels.syncInspector();
+        App.toast('已复位到真源默认值', 'ok');
+      });
+      rows = [
+        rowField('上组标题', duoLinesInput(sk, 'a'), '一行一句 · 最多 3 行 · 双击画布也能改'),
+        rowField('上组大图标', duoIconSlots(sk), '点槽位 → 去左侧图标库点一个'),
+        rowField('下组标题', duoLinesInput(sk, 'b'), '一行一句 · 最多 3 行'),
+        rowField('下组大图标', duoIconSlots(sk), '点槽位 → 去左侧图标库点一个'),
+        rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD · 左上橙色票据'),
+        rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
+        rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
+        rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
+        rowField('图标大小', duoTuneCtl(sk, 'iconH', .18, .52, .01), '占画幅高度的比例 · 默认 34%'),
+        rowField('图标最大宽', duoTuneCtl(sk, 'iconMaxW', .12, .40, .01), '防止长标题把图标挤扁 · 默认 24%'),
+        rowField('两组间距', duoTuneCtl(sk, 'gapK', .80, 2.40, .02), '上下两组之间留多少 · 默认 1.55'),
+        rowField('标题黑描边', duoTuneCtl(sk, 'strokeFront', 0, .40, .01), '黄字外侧的黑边 · 默认 16%'),
+        rowField('外圈白描边', duoTuneCtl(sk, 'strokeHalo', 0, .30, .01), '黑边外侧的留白 · 默认 10%'),
+        rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
+        rowField('对齐画布', alignBar(), '先点一块再对齐'),
+        tuneReset,
+        reset
+      ];
+    } else {
+      rows = [
+        rowField('主标题', ta, '一行一句 · press 主标题 / swiss 取第二行当产品名'),
+        rowField('品牌名', input(sk.brand, function (v) { put('brand', v); }), 'swiss 左侧大字'),
+        rowField('产品名', input(sk.product, function (v) { put('product', v); }), 'swiss 品牌色第二行'),
+        rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD'),
+        rowField('期号', num(sk.issue, function (v) { put('issue', v); }), '留空 = 按日期推算 · 现在 ' + CV.resolveIssue(sk)),
+        rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
+        rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
+        rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
 
-      rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
-      rowField('图标数量', iconCountCtl(sk), '拖滑块或点 − / + · 右键圆阵里的图标可单独删'),
-      rowField('圆阵图标', iconSlots(sk), '点槽位 → 去左侧图标库点一个；右键删掉这一枚'),
-      rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
-      rowField(sk.layout === 'swiss' ? '图标（主 + 圆阵）' : '主图标', icb, '点槽位 → 去左侧图标库点一个'),
-      rowField('对齐画布', alignBar(), '先点一块再对齐'),
-      reset
-    ]));
+        rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
+        rowField('图标数量', iconCountCtl(sk), '拖滑块或点 − / + · 右键圆阵里的图标可单独删'),
+        rowField('圆阵图标', iconSlots(sk), '点槽位 → 去左侧图标库点一个；右键删掉这一枚'),
+        rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
+        rowField(sk.layout === 'swiss' ? '图标（主 + 圆阵）' : '主图标', icb, '点槽位 → 去左侧图标库点一个'),
+        rowField('对齐画布', alignBar(), '先点一块再对齐'),
+        reset
+      ];
+    }
+    out.appendChild(group('skills · ' + (LAYOUT_NAME[sk.layout] || '报纸头版 press'), rows));
 
     var note = el('div', 'note');
     note.innerHTML = '<b>这一套就是 skills 真源</b>：几何、字号、描边、圆阵全部由 cover-studio 的渲染器算，' +
@@ -9229,7 +9635,7 @@ Promise.all([
     App.sel = null;
     App.iconSlot = null;
     CV.skolSel.key = null;
-    App.setDoc(CV.skillDocFromItem(it, (it.layout === 'swiss') ? 'swiss2' : 'press'));
+    App.setDoc(CV.skillDocFromItem(it, (it.layout === 'swiss') ? 'swiss2' : (it.layout === 'duo' ? 'duo' : 'press')));
     App.toast('已载入 skills 条目 ' + (it.id || ('#' + i)) + '（' + (i + 1) + '/' + items.length + '）', 'ok');
     if (window.Panels) Panels.syncContent();
   };

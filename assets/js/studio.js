@@ -1872,7 +1872,7 @@
     App.sel = null;
     App.iconSlot = null;
     CV.skolSel.key = null;
-    App.setDoc(CV.skillDocFromItem(it, (it.layout === 'swiss') ? 'swiss2' : 'press'));
+    App.setDoc(CV.skillDocFromItem(it, (it.layout === 'swiss') ? 'swiss2' : (it.layout === 'duo' ? 'duo' : 'press')));
     App.toast('已载入 skills 条目 ' + (it.id || ('#' + i)) + '（' + (i + 1) + '/' + items.length + '）', 'ok');
     if (window.Panels) Panels.syncContent();
   };

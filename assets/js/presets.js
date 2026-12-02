@@ -1207,7 +1207,16 @@
       t: { ink: '#101114', orange: '#e8612a', navy: '#1f2c4e', blue: '#2f6bff' },
       bg: 'linear-gradient(45deg,rgba(47,107,255,.4) 0%,rgba(47,107,255,.12) 24%,#ffffff 50%,#ffffff 62%,rgba(47,107,255,.11) 78%,rgba(47,107,255,.34) 100%)', dark: false,
       title: { font: 'heavy', size: 132, weight: 900, lh: 1.02, ls: -.03, color: '#101114', fit: true }
-    }
+    },
+
+    /* 28 —— 双图标报纸（cover-studio duo，像素级对齐 skills 真源） */
+    {
+      id: 'duo', name: '双图标报纸', sub: 'skills · duo · 报头居中 + 上下两组大图标',
+      engine: 'skill', sk: 'duo',
+      t: { ink: '#14100a', orange: '#e8612a', yellow: '#ffc21a', navy: '#1f2c4e' },
+      bg: '#efe9dc', dark: false,
+      title: { font: 'heavy', size: 96, weight: 900, lh: 1.06, ls: -.02, color: '#ffc21a', fit: true }
+    },
 
   ];
 

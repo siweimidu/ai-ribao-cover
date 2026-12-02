@@ -139,6 +139,40 @@ function parseDate(d){
   return [m[1], m[2].padStart(2,'0') + '-' + m[3].padStart(2,'0')];
 }
 
+/* ---------- duo：每组标题的行文本 ----------
+   取值顺序：a.lines / a.title / a.titleLines。单条长句自动折成两行；最多三行，超出截断。 */
+function duoLines(side){
+  if (!side) return ['', ''];
+  const raw = Array.isArray(side.lines) ? side.lines
+    : Array.isArray(side.title) ? side.title
+    : (typeof side.lines === 'string' ? side.lines
+    : (typeof side.title === 'string' ? side.title : ''));
+  let lines = (Array.isArray(raw) ? raw : [raw]).map(s => String(s).trim()).filter(Boolean);
+  if (lines.length === 1) lines = splitTwo(lines[0]);
+  if (lines.length > 3) { console.warn('duo 标题超过三行，已截断：' + lines.length); lines = lines.slice(0, 3); }
+  while (lines.length < 2) lines.push('');
+  return lines;
+}
+/* 单行 → 两行：优先在正中附近的光标处断开，其次按中点（不切开英文单词） */
+function splitTwo(s){
+  const t = String(s).trim();
+  if (t.length < 9) return [t];
+  const mid = Math.ceil(t.length / 2);
+  let cut = -1, best = 1e9;
+  for (let i = 1; i < t.length; i++) {
+    if (!/\s/.test(t[i])) continue;
+    const d = Math.abs(i - mid);
+    if (d < best) { best = d; cut = i; }
+  }
+  if (cut < 0 || best > Math.ceil(t.length * 0.3)) {
+    cut = mid;
+    while (cut > 1 && /[A-Za-z0-9.\-]/.test(t[cut - 1]) && /[A-Za-z0-9.\-]/.test(t[cut])) cut--;
+    if (cut <= 1) cut = mid;
+  }
+  const a = t.slice(0, cut).trim(), b = t.slice(cut).trim();
+  return b ? [a, b] : [a];
+}
+
 const RATIO_SIZES = { '169': [1920, 1080], '916': [1080, 1920], '43': [1440, 1080], '11': [1080, 1080], '34': [1080, 1440], '1610': [1920, 1200], '67': [1080, 1260] };
 
 function renderCover(data){
@@ -205,7 +239,7 @@ function renderCover(data){
           ? fitSize(headTxt, 740, 105)
           : is67
             ? fitSize(headTxt, 740, 105)
-            : (data.layout === 'press' ? fitSize(headTxt, 1310, 155) : fitSize(headTxt, 1090, 140));
+            : ((data.layout === 'press' || data.layout === 'duo') ? fitSize(headTxt, 1310, 155) : fitSize(headTxt, 1090, 140));
   const mt = document.createElementNS('http://www.w3.org/2000/svg','text');
   mt.setAttribute('x','4'); mt.setAttribute('y', String(Math.round(mfs * 1.16))); mt.setAttribute('font-size', String(Math.round(mfs)));
   mt.textContent = headTxt;
@@ -271,6 +305,170 @@ function renderCover(data){
     });
     stage.appendChild(svg);
     window.__last.titleSize = Math.round(size); window.__last.titleLines = lines;
+  } else if (data.layout === 'duo') {
+    /* 版式：报头一条（水平居中）+ 上下等分两组，满版。每组 2–3 行。
+       字号两组统一；装不下时改断行，绝不挤压字形。衬底默认不加。 */
+    const T = Object.assign({
+      headFrac: .170, marginBottom: .014, leftFrac: .018, iconH: .400, iconMaxW: .250,
+      gapFrac: .022, rightFrac: .030, gapK: 1.58,
+      strokeFront: .16, strokeHalo: .10,
+      wrap: 'auto',      // auto | always | never
+      plate: 'none'      // 默认不加衬底；可选 paper|white|ink|mist|sepia 或 #rrggbb
+    }, data.tune || {});
+    const gapK = T.gapK;
+    const iconSize = Math.round(Math.min(ch * T.iconH, cw * T.iconMaxW));
+    const iconX = Math.round(cw * T.leftFrac);
+    const textLeft = Math.round(iconX + iconSize + cw * T.gapFrac);
+    const textW = Math.round(cw * (1 - T.rightFrac) - textLeft);
+    const bandTop = Math.round(ch * T.headFrac);
+    const bandBot = Math.round(ch * (1 - T.marginBottom));
+    const bandH = (bandBot - bandTop) / 2;
+    const rowY = [Math.round(bandTop + bandH / 2), Math.round(bandBot - bandH / 2)];
+    const perFontOf = (line) => Math.max(1, measure(line, 1000) / 1000);
+    const blockPer = (lines) => {
+      const w = lines.filter(Boolean).map(perFontOf);
+      return w.length ? Math.max.apply(null, w) : 1;
+    };
+    const joinText = (lines) => {
+      let out = '';
+      lines.filter(Boolean).forEach((l, i) => {
+        if (i && /[A-Za-z0-9]/.test(out.slice(-1)) !== /[A-Za-z0-9]/.test(l.charAt(0))) out += ' ';
+        out += l.trim();
+      });
+      return out;
+    };
+    const splitBalanced = (text) => {
+      const t = String(text).trim();
+      if (t.length < 5) return [t, ''];
+      let best = null;
+      for (let i = 1; i < t.length; i++) {
+        const p = t.slice(0, i), q = t.slice(i);
+        if (!p.trim() || !q.trim()) continue;
+        if (/[A-Za-z0-9.\-]/.test(p.slice(-1)) && /[A-Za-z0-9.\-]/.test(q.charAt(0))) continue;
+        const w = Math.max(measure(p, 100), measure(q, 100));
+        const soft = /[\s，。、！？：；,.!?:;）》】]/.test(p.slice(-1)) ? 1 : 1.28;
+        const score = w * soft;
+        if (!best || score < best.score) best = { score, lines: [p.trim(), q.trim()] };
+      }
+      return best ? best.lines : [t, ''];
+    };
+    const sides = [data.a, data.b].map((side, i) => {
+      const lines = duoLines(side);
+      return {
+        icon: (side && side.icon) || (i === 0 ? primary : (iconItems[1] || primary)),
+        lines,
+        bal: splitBalanced(joinText(lines))
+      };
+    });
+    const fitOf = (lines) => textW / blockPer(lines);
+    let pick = 0;
+    if (T.wrap === 'always') pick = 3;
+    else if (T.wrap !== 'never') {
+      let bestF = -1;
+      for (let mask = 0; mask < 4; mask++) {
+        const f0 = fitOf((mask & 1) ? sides[0].bal : sides[0].lines) * ((mask & 1) ? .80 : 1);
+        const f1 = fitOf((mask & 2) ? sides[1].bal : sides[1].lines) * ((mask & 2) ? .80 : 1);
+        const fv = Math.min(f0, f1);
+        if (fv > bestF) { bestF = fv; pick = mask; }
+      }
+    }
+    sides.forEach((sd, i) => { sd.final = (pick & (1 << i)) ? sd.bal : sd.lines; });
+    const nMax = Math.max.apply(null, sides.map(sd => sd.final.length));
+    let size = Math.min(
+      textW / Math.max.apply(null, sides.map(sd => blockPer(sd.final))),
+      (bandH * .96) / ((nMax - 1) * gapK + 1.0)
+    );
+    size = Math.max(40, Math.floor(size));
+    if (T.maxSize) size = Math.max(40, Math.min(size, T.maxSize));
+    const PLATE = {
+      paper: { c: '255,250,238', a: .88 }, white: { c: '255,255,255', a: .90 },
+      ink: { c: '22,19,16', a: .62 }, mist: { c: '198,214,232', a: .86 },
+      sepia: { c: '74,52,32', a: .58 }, none: null
+    };
+    const plateSpec = (() => {
+      const v = T.plate;
+      if (v === 'none' || v == null) return null;
+      if (PLATE[v]) return { c: PLATE[v].c, a: T.plateAlpha != null ? T.plateAlpha : PLATE[v].a };
+      const m = /^#?([0-9a-f]{2})([0-9a-f]{2})([0-9a-f]{2})$/i.exec(String(v).trim());
+      if (!m) return null;
+      return { c: parseInt(m[1],16) + ',' + parseInt(m[2],16) + ',' + parseInt(m[3],16), a: T.plateAlpha != null ? T.plateAlpha : .75 };
+    })();
+    sides.forEach((side, i) => {
+      const img = document.createElement('img');
+      img.className = 'duo-icon'; img.src = iconUrl(side.icon); img.alt = '';
+      img.style.width = iconSize + 'px';
+      img.style.height = iconSize + 'px';
+      img.style.left = iconX + 'px';
+      img.style.top = Math.round(rowY[i] - iconSize / 2) + 'px';
+      stage.appendChild(img);
+    });
+    const madeSvg = [];
+    const drawAll = (sz) => {
+      madeSvg.forEach(n => n.remove());
+      madeSvg.length = 0;
+      const padX = Math.round(sz * .30);
+      const padY = Math.round(sz * .26);
+      let maxRealW = 0;
+      sides.forEach((side, i) => {
+        const blockH = Math.ceil((side.final.length - 1) * sz * gapK + sz * 1.0);
+        let maxW = 0;
+        side.final.forEach(l => { if (l) maxW = Math.max(maxW, measure(l, sz)); });
+        maxW = Math.max(maxW, sz * 2);
+        const plateLeft = Math.max(iconX + iconSize + 18, textLeft - padX);
+        const svgW = Math.round(textLeft - plateLeft + maxW + padX);
+        const svgH = Math.round(blockH + padY * 2);
+        const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
+        svg.setAttribute('class','duo-title');
+        svg.style.left = plateLeft + 'px';
+        svg.style.top = Math.round(rowY[i] - svgH / 2) + 'px';
+        svg.setAttribute('width', svgW);
+        svg.setAttribute('height', svgH);
+        svg.setAttribute('viewBox', '0 0 ' + svgW + ' ' + svgH);
+        stage.appendChild(svg);
+        madeSvg.push(svg);
+        if (plateSpec) {
+          [[0, 0, .22, .50], [padX * .5, padY * .5, .40, .34], [padX, padY, .55, .22]].forEach(layer => {
+            const gx = layer[0], gy = layer[1], k = layer[2], rk = layer[3];
+            const rect = document.createElementNS('http://www.w3.org/2000/svg','rect');
+            rect.setAttribute('x', String(Math.round(gx)));
+            rect.setAttribute('y', String(Math.round(gy)));
+            rect.setAttribute('width', String(Math.round(svgW - gx * 2)));
+            rect.setAttribute('height', String(Math.round(svgH - gy * 2)));
+            rect.setAttribute('rx', String(Math.round(sz * rk)));
+            rect.setAttribute('fill', 'rgba(' + plateSpec.c + ',' + (plateSpec.a * k).toFixed(3) + ')');
+            svg.appendChild(rect);
+          });
+        }
+        const tx = textLeft - plateLeft;
+        side.final.forEach((line, j) => {
+          if (!line) return;
+          const yBase = padY + sz * .80 + j * sz * gapK;
+          ['halo','front'].forEach(kind => {
+            const t = document.createElementNS('http://www.w3.org/2000/svg','text');
+            t.setAttribute('x', tx);
+            t.setAttribute('y', yBase);
+            t.setAttribute('font-size', sz);
+            t.setAttribute('class', kind);
+            t.setAttribute('stroke-width', kind === 'halo'
+              ? Math.max(10, sz * (T.strokeHalo != null ? T.strokeHalo : .10))
+              : Math.max(12, sz * (T.strokeFront != null ? T.strokeFront : .16)));
+            t.textContent = line;
+            svg.appendChild(t);
+            if (kind === 'front') { try { maxRealW = Math.max(maxRealW, t.getComputedTextLength()); } catch (e) {} }
+          });
+        });
+      });
+      return maxRealW;
+    };
+    let szFinal = size;
+    for (let k = 0; k < 4; k++) {
+      const realW = drawAll(szFinal);
+      if (!realW || realW + 8 <= textW) break;
+      szFinal = Math.max(40, Math.floor(szFinal * (textW - 8) / realW));
+    }
+    window.__last.titleSize = szFinal;
+    window.__last.wrap = pick === 0 ? 'user' : ('mask' + pick);
+    window.__last.duo = sides.map(sd => ({ icon: sd.icon, lines: sd.final, size: szFinal }));
   } else {
     const brand = document.createElement('div');
     brand.className = 'swiss-brand';

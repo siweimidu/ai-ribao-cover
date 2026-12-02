@@ -102,7 +102,7 @@
   /* ---------- 数据 ---------- */
   CV.skillDefaults = function (layout) {
     layout = layout || 'press';
-    return {
+    var base = {
       layout: layout, ratio: '169',
       title: 'GLM5.3\n灰度推送',
       brand: '智谱 AI', product: 'GLM5.3',
@@ -119,15 +119,23 @@
       bg: DEFAULT_BG[layout] || '17-skeuomorphism',
       tone: '', gradientTone: '', off: {}
     };
+    /* duo：上下两组「大图标 + 标题」，每组 2–3 行；tune 是版式参数（图标大小/行距/描边） */
+    if (layout === 'duo') {
+      base.a = { icon: '智谱 AI/智谱 AI/symbol-color', lines: ['GLM5.3', '灰度推送'] };
+      base.b = { icon: 'OpenAI/OpenAI/symbol-color', lines: ['GPT-5.3', '全面开放'] };
+      base.tune = {};
+    }
+    return base;
   };
 
   var CARRY = ['title', 'brand', 'product', 'kicker', 'date', 'issue', 'header', 'icon', 'heroIcon',
-    'tone', 'gradientTone', 'bg', '__bgData', 'icons', 'iconCount', 'off', 'id'];
+    'tone', 'gradientTone', 'bg', '__bgData', 'icons', 'iconCount', 'off', 'id', 'a', 'b', 'tune'];
   /* 每种版式有哪些可位移的块：换版式时把不存在的清掉，免得残留一份看不见的偏移 */
   var BADGE_KEYS = ['badge0', 'badge1', 'badge2', 'badge3', 'badge4', 'badge5', 'badge6', 'badge7', 'badge8'];
   CV.SK_KEYS_OF = {
     press: ['masthead', 'date', 'hero', 'title'].concat(BADGE_KEYS),
-    swiss: ['masthead', 'date', 'icons', 'brand', 'product', 'rule', 'kicker'].concat(BADGE_KEYS)
+    swiss: ['masthead', 'date', 'icons', 'brand', 'product', 'rule', 'kicker'].concat(BADGE_KEYS),
+    duo: ['masthead', 'date', 'duoiconA', 'duoiconB', 'duotitleA', 'duotitleB'].concat(BADGE_KEYS)
   };
 
   CV.composeSkill = function (style, content, ratio, prev) {
@@ -155,7 +163,7 @@
       return {
         v: CV.VERSION, pv: CV.PRESET_VERSION, w: RTp.w, h: RTp.h, ratio: RTp.id, engine: 'skill',
         style: style.id || (layout === 'press' ? 'press' : 'swiss2'), layout: layout,
-        bg: layout === 'press' ? '#efe9dc' : '#ffffff',
+        bg: (layout === 'press' || layout === 'duo') ? '#efe9dc' : '#ffffff',
         tokens: {}, rgb: 20, content: content, layers: [], skill: sk
       };
     }
@@ -177,7 +185,7 @@
     return {
       v: CV.VERSION, pv: CV.PRESET_VERSION, w: RT.w, h: RT.h, ratio: RT.id, engine: 'skill',
       style: style.id || 'skill_press', layout: layout,
-      bg: layout === 'press' ? '#efe9dc' : '#ffffff',
+      bg: (layout === 'press' || layout === 'duo') ? '#efe9dc' : '#ffffff',
       tokens: {}, rgb: 20, content: content, layers: [], skill: sk
     };
   };
@@ -207,6 +215,17 @@
       kicker: sk.kicker
     };
     if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) d.iconCount = Number(sk.iconCount);
+    /* duo：两组各自一个图标 + 2–3 行标题；字段缺失时用主标题拆成上下两半兜底 */
+    if (d.layout === 'duo') {
+      var la = CV.duoLines(sk.a), lb = CV.duoLines(sk.b);
+      var half = Math.ceil(lines.length / 2);
+      if (!la.length) la = lines.slice(0, half);
+      if (!lb.length) lb = lines.slice(half);
+      d.a = { icon: (sk.a && sk.a.icon) || sk.icon, lines: la };
+      d.b = { icon: (sk.b && sk.b.icon) || (sk.icons && sk.icons[0]) || sk.icon, lines: lb };
+      d.tune = sk.tune || {};
+      d.iconCount = 2;
+    }
     return d;
   };
 
@@ -216,7 +235,7 @@
   };
   CV.skillDocFromItem = function (item, styleId) {
     item = item || {};
-    var layout = item.layout === 'swiss' ? 'swiss' : 'press';
+    var layout = item.layout === 'swiss' ? 'swiss' : (item.layout === 'duo' ? 'duo' : 'press');
     var ratio = item.ratio || '11';
     var sk = CV.skillDefaults(layout);
     sk.ratio = ratio;
@@ -232,6 +251,11 @@
     if (item.icon) sk.icon = item.icon;
     sk.heroIcon = item.heroIcon || '';
     sk.icons = (item.icons || []).slice(0, 8);
+    if (layout === 'duo') {
+      if (item.a) sk.a = { icon: item.a.icon || sk.icon, lines: (item.a.lines || []).slice(0, 3) };
+      if (item.b) sk.b = { icon: item.b.icon || sk.icon, lines: (item.b.lines || []).slice(0, 3) };
+      if (item.tune) sk.tune = item.tune;
+    }
     sk.iconCount = (item.iconCount === undefined || item.iconCount === null) ? '' : item.iconCount;
     sk.bg = item.bg || DEFAULT_BG[layout];
     sk.__bgData = item.bgImage || item.backgroundImage || '';
@@ -242,7 +266,7 @@
     return {
       v: CV.VERSION, pv: CV.PRESET_VERSION, w: RT.w, h: RT.h, ratio: RT.id, engine: 'skill',
       style: styleId || (layout === 'press' ? 'press' : 'swiss2'), layout: layout,
-      bg: layout === 'press' ? '#efe9dc' : '#ffffff',
+      bg: (layout === 'press' || layout === 'duo') ? '#efe9dc' : '#ffffff',
       tokens: {}, rgb: 20, content: {}, layers: [], skill: sk
     };
   };
@@ -296,7 +320,7 @@
     var root = document.createElement('div');
     root.className = 'cv cv-skill-root' + (opts.edit ? ' cv-edit' : '');
     root.style.cssText = 'position:relative;overflow:hidden;width:' + doc.w + 'px;height:' + doc.h + 'px;' +
-      'background:' + (sk.layout === 'press' ? '#efe9dc' : '#ffffff');
+      'background:' + ((sk.layout === 'press' || sk.layout === 'duo') ? '#efe9dc' : '#ffffff');
 
     var st = STAGE;
     st.style.transformOrigin = '0 0';
@@ -490,6 +514,9 @@
     });
     /* 圆阵里每一枚单独可拖、可缩放 */
     st.querySelectorAll('.badge').forEach(function (b, i) { b.dataset.sk = 'badge' + i; });
+    /* duo：两个大图标、两条标题各自成块（可拖/可缩/可隐藏/可再加一个） */
+    st.querySelectorAll('.duo-icon').forEach(function (n, i) { if (!n.dataset.sk) n.dataset.sk = 'duoicon' + (i ? 'B' : 'A'); });
+    st.querySelectorAll('.duo-title').forEach(function (n, i) { if (!n.dataset.sk) n.dataset.sk = 'duotitle' + (i ? 'B' : 'A'); });
   }
 
   function applyHides(st, hide) {
@@ -514,7 +541,8 @@
   };
   /* 这套版式里实际渲染出来的每个元素，都能「再加一个」——克隆原元素，保证一模一样 */
   CV.SK_BLOCK_LABEL = { date: '日期票据', masthead: '报头', hero: '主视觉图标', title: '主标题',
-    brand: '品牌名', product: '产品名', rule: '色条', kicker: '副标行', icons: '图标圆阵', badge: '圆阵徽章' };
+    brand: '品牌名', product: '产品名', rule: '色条', kicker: '副标行', icons: '图标圆阵', badge: '圆阵徽章',
+    duoiconA: '上组大图标', duoiconB: '下组大图标', duotitleA: '上组标题', duotitleB: '下组标题' };
   CV.skListBlocks = function () {
     var st = document.querySelector('.cv-skill');
     if (!st) return [];
@@ -879,6 +907,13 @@
       App.apply(); App.commit();
       return '主图标';
     }
+    if (pick && /^duoicon[AB]$/.test(pick.key)) {
+      var sd = pick.key === 'duoiconB' ? 'b' : 'a';
+      sk[sd] = sk[sd] || {};
+      sk[sd].icon = path;
+      App.apply(); App.commit();
+      return sd === 'b' ? '下组大图标' : '上组大图标';
+    }
     if ((sk.layout || 'press') === 'swiss') {
       sk.icons = (sk.icons || []).filter(Boolean).concat([path]).slice(0, 8);
       sk.iconCount = '';
@@ -1028,6 +1063,9 @@
   }
 
   CV.skEdit = function (key) {
+    /* duo 的标题不是单个字段，是 a.lines / b.lines 两条数组 */
+    var dk = /^duotitle([AB])$/.exec(key);
+    if (dk) { CV.skEditDuo(dk[1] === 'B' ? 'b' : 'a'); return; }
     var field = FIELD_OF[key];
     var App = window.App;
     var hit = null;
@@ -1120,7 +1158,8 @@
   CV.__skFieldOf = FIELD_OF;
   CV.SK_LABEL = {
     date: '日期票据', masthead: '报头', hero: '主图标', title: '主标题', icons: '图标圆阵',
-    brand: '品牌名', product: '产品名', rule: '色条', kicker: '副标行'
+    brand: '品牌名', product: '产品名', rule: '色条', kicker: '副标行',
+    duoiconA: '上组大图标', duoiconB: '下组大图标', duotitleA: '上组标题', duotitleB: '下组标题'
   };
 
   var PAD_POOL = ['OpenAI/OpenAI/symbol-color', 'Anthropic/Claude/symbol-color', 'Google/Gemini/symbol-color',
@@ -1186,5 +1225,85 @@
     else App.doc.skill[field] = value;
     if (App.schedule) App.schedule(); else if (App.apply) App.apply();   /* 打字时按帧合并重排 */
     if (commit) App.commit();
+  };
+
+  /* ---------- duo（双图标报纸）专用：两组标题 / 两个图标 / 版式参数 ---------- */
+  CV.duoLines = function (side) {
+    if (!side) return [];
+    var raw = side.lines != null ? side.lines : side.title;
+    var arr = Array.isArray(raw) ? raw.slice() : String(raw == null ? '' : raw).split('\n');
+    return arr.map(function (s) { return String(s).trim(); }).filter(Boolean).slice(0, 3);
+  };
+
+  CV.skSetDuo = function (side, text, commit) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var k = side === 'b' ? 'b' : 'a';
+    var sk = App.doc.skill;
+    sk[k] = sk[k] || {};
+    sk[k].lines = String(text == null ? '' : text).split('\n')
+      .map(function (s) { return s.trim(); }).filter(Boolean).slice(0, 3);
+    if (App.schedule) App.schedule(); else if (App.apply) App.apply();
+    if (commit) App.commit();
+  };
+
+  CV.skSetDuoIcon = function (side, icon, commit) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var k = side === 'b' ? 'b' : 'a';
+    var sk = App.doc.skill;
+    sk[k] = sk[k] || {};
+    sk[k].icon = icon;
+    if (App.apply) App.apply();
+    if (commit) App.commit();
+  };
+
+  /* tune 的键：headFrac / iconH / iconMaxW / strokeFront / strokeHalo / gapK / maxSize */
+  CV.skSetTune = function (name, value, commit) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var sk = App.doc.skill;
+    sk.tune = sk.tune || {};
+    if (value === '' || value == null) delete sk.tune[name];
+    else sk.tune[name] = value;
+    if (App.schedule) App.schedule(); else if (App.apply) App.apply();
+    if (commit) App.commit();
+  };
+
+  CV.skEditDuo = function (side) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var key = side === 'b' ? 'duotitleB' : 'duotitleA';
+    var el0 = CV.skillEl(key);
+    var box = CV.skillRect(el0);
+    if (!box) { App.toast && App.toast('这一组还没渲染出来', 'err'); return; }
+    closeEditor();
+    var rootEl = document.querySelector('.cv-skill-root');
+    var rr = rootEl.getBoundingClientRect();
+    var sx = rr.width / rootEl.offsetWidth;
+    var cur = CV.duoLines(App.doc.skill[side === 'b' ? 'b' : 'a']);
+    var ta = document.createElement('textarea');
+    ta.dataset.skEdit = key;
+    ta.value = cur.join('\n');
+    ta.style.cssText = 'position:fixed;z-index:9999;left:' + (rr.left + box.x * sx) + 'px;top:' + (rr.top + box.y * sx) +
+      'px;width:' + Math.max(260, box.w * sx) + 'px;min-height:' + Math.max(72, Math.min(300, box.h * sx)) +
+      'px;font:600 15px/1.5 system-ui,sans-serif;padding:8px 10px;border:2px solid #2f6bff;border-radius:6px;' +
+      'background:#fff;color:#101114;box-shadow:0 8px 30px rgba(0,0,0,.18);resize:both;';
+    document.body.appendChild(ta);
+    ta.focus(); ta.select();
+    App.editing = true; editor = ta;
+    var done = function (ok) {
+      var v = ta.value;
+      closeEditor();
+      if (!ok) return;
+      CV.skSetDuo(side, v, true);
+      if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
+    };
+    ta.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.preventDefault(); done(false); }
+      else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); done(true); }
+      e.stopPropagation();
+    });
+    ta.addEventListener('blur', function () { done(true); });
   };
 })();

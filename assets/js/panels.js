@@ -632,6 +632,16 @@
   function placeIcon(ref, mode) {
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
       var path = CV.toSkillIcon(ref);
+      /* duo：两个大图标各有自己的槽位 */
+      if (App.iconSlot === 'duoA' || App.iconSlot === 'duoB') {
+        var sdD = App.iconSlot === 'duoB' ? 'b' : 'a';
+        App.doc.skill[sdD] = App.doc.skill[sdD] || {};
+        App.doc.skill[sdD].icon = path;
+        App.apply(); App.commit();
+        App.toast((sdD === 'b' ? '下组大图标' : '上组大图标') + '：' + CV.iconLabel(ref), 'ok');
+        if (window.Panels) Panels.syncInspector();
+        return;
+      }
       if (typeof App.iconSlot === 'number') {
         var arr = App.doc.skill.icons = (App.doc.skill.icons || []).filter(Boolean);
         if (App.iconSlot >= arr.length) { arr.push(path); App.iconSlot = arr.length - 1; }
@@ -744,7 +754,9 @@
   var SK_TEXT_ROWS = {
     press: [['date', '日期票据'], ['masthead', '报头 · AI日报 | 第N期'], ['title', '主标题（黄字）'], ['hero', '主视觉图标']],
     swiss: [['date', '日期票据'], ['masthead', '报头 · AI日报 | 第N期'], ['brand', '品牌名'], ['product', '产品名'],
-            ['rule', '色条'], ['kicker', '副标行'], ['icons', '图标圆阵']]
+            ['rule', '色条'], ['kicker', '副标行'], ['icons', '图标圆阵']],
+    duo: [['date', '日期票据'], ['masthead', '报头 · AI日报 | 第N期'], ['duoiconA', '上组大图标'],
+          ['duotitleA', '上组标题'], ['duoiconB', '下组大图标'], ['duotitleB', '下组标题']]
   };
   function buildSkillTextPane(p) {
     var sk = App.doc.skill || {};
@@ -861,7 +873,7 @@
     var tip = el('div', 'note');
     tip.innerHTML = '<b>skills 版式</b>：底色、渐变、纸张纹理都由真源决定，这里只留信息底纹与复位。';
     p.appendChild(tip);
-    p.appendChild(group('信息底纹（' + (sk.layout === 'press' ? 'press' : 'swiss') + '）', [bgSwatches(sk)]));
+    p.appendChild(group('信息底纹（' + (sk.layout === 'press' ? 'press' : sk.layout === 'duo' ? 'duo' : 'swiss') + '）', [bgSwatches(sk)]));
     var resetAll = el('button', 'btn sm', '复位全部位移与缩放');
     resetAll.type = 'button';
     resetAll.addEventListener('click', function () {
@@ -1801,6 +1813,41 @@
     return wrap;
   }
 
+  /* ---------- duo（双图标报纸）面板控件 ---------- */
+  var DUO_TUNE_DEF = { iconH: .34, iconMaxW: .24, gapK: 1.55, strokeFront: .16, strokeHalo: .10 };
+
+  function duoIconSlots(sk) {
+    var wrap = el('div', 'sk-slots');
+    [['a', '上组'], ['b', '下组']].forEach(function (sd) {
+      var side = sd[0], nm = sd[1];
+      var slot = 'duo' + (side === 'b' ? 'B' : 'A');
+      var cur = (sk[side] && sk[side].icon) || sk.icon;
+      wrap.appendChild(iconChip(cur, nm + '大图标：' + String(cur || ''), App.iconSlot === slot, function () {
+        App.iconSlot = slot;
+        Panels.syncInspector();
+        App.toast('已选中「' + nm + '大图标」，去左侧图标库点一个', '');
+      }));
+    });
+    return wrap;
+  }
+
+  function duoLinesInput(sk, side) {
+    var ta = document.createElement('textarea');
+    ta.className = 'input'; ta.rows = 2;
+    ta.value = CV.duoLines(sk[side]).join('\n');
+    ta.addEventListener('input', function () { CV.skSetDuo(side, ta.value); });
+    ta.addEventListener('change', function () { App.commit(); });
+    return ta;
+  }
+
+  function duoTuneCtl(sk, key, min, max, step) {
+    var t = sk.tune || {};
+    var cur = (t[key] != null) ? Number(t[key]) : DUO_TUNE_DEF[key];
+    return slider(cur, min, max, step, function (v) { CV.skSetTune(key, v); },
+      function (v) { return Math.round(v * 100) / 100 + ''; },
+      function (v) { CV.skSetTune(key, v, true); App.commit(); });
+  }
+
   /* 数量：滑块 + − / + 三个入口 */
   /* 图标数量：与「缩放」同款——整条滑杆 + 右侧数值，没有 −/＋。
      9 档若用 step=1，拇指只在 9 个点之间跳，手感就是「一格一格卡」；
@@ -1905,24 +1952,57 @@
       App.toast('已复位', 'ok');
     });
 
-    out.appendChild(group('skills · ' + (sk.layout === 'press' ? '报纸头版 press' : '极简圆阵 swiss'), [
-      rowField('主标题', ta, '一行一句 · press 主标题 / swiss 取第二行当产品名'),
-      rowField('品牌名', input(sk.brand, function (v) { put('brand', v); }), 'swiss 左侧大字'),
-      rowField('产品名', input(sk.product, function (v) { put('product', v); }), 'swiss 品牌色第二行'),
-      rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD'),
-      rowField('期号', num(sk.issue, function (v) { put('issue', v); }), '留空 = 按日期推算 · 现在 ' + CV.resolveIssue(sk)),
-      rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
-      rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
-      rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
+    var LAYOUT_NAME = { press: '报纸头版 press', swiss: '极简圆阵 swiss', duo: '双图标报纸 duo' };
+    var rows;
+    if (sk.layout === 'duo') {
+      var tuneReset = el('button', 'btn sm', '版式参数复位');
+      tuneReset.type = 'button';
+      tuneReset.addEventListener('click', function () {
+        App.doc.skill.tune = {};
+        App.apply(); App.commit();
+        Panels.syncInspector();
+        App.toast('已复位到真源默认值', 'ok');
+      });
+      rows = [
+        rowField('上组标题', duoLinesInput(sk, 'a'), '一行一句 · 最多 3 行 · 双击画布也能改'),
+        rowField('上组大图标', duoIconSlots(sk), '点槽位 → 去左侧图标库点一个'),
+        rowField('下组标题', duoLinesInput(sk, 'b'), '一行一句 · 最多 3 行'),
+        rowField('下组大图标', duoIconSlots(sk), '点槽位 → 去左侧图标库点一个'),
+        rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD · 左上橙色票据'),
+        rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
+        rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
+        rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
+        rowField('图标大小', duoTuneCtl(sk, 'iconH', .18, .52, .01), '占画幅高度的比例 · 默认 34%'),
+        rowField('图标最大宽', duoTuneCtl(sk, 'iconMaxW', .12, .40, .01), '防止长标题把图标挤扁 · 默认 24%'),
+        rowField('两组间距', duoTuneCtl(sk, 'gapK', .80, 2.40, .02), '上下两组之间留多少 · 默认 1.55'),
+        rowField('标题黑描边', duoTuneCtl(sk, 'strokeFront', 0, .40, .01), '黄字外侧的黑边 · 默认 16%'),
+        rowField('外圈白描边', duoTuneCtl(sk, 'strokeHalo', 0, .30, .01), '黑边外侧的留白 · 默认 10%'),
+        rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
+        rowField('对齐画布', alignBar(), '先点一块再对齐'),
+        tuneReset,
+        reset
+      ];
+    } else {
+      rows = [
+        rowField('主标题', ta, '一行一句 · press 主标题 / swiss 取第二行当产品名'),
+        rowField('品牌名', input(sk.brand, function (v) { put('brand', v); }), 'swiss 左侧大字'),
+        rowField('产品名', input(sk.product, function (v) { put('product', v); }), 'swiss 品牌色第二行'),
+        rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD'),
+        rowField('期号', num(sk.issue, function (v) { put('issue', v); }), '留空 = 按日期推算 · 现在 ' + CV.resolveIssue(sk)),
+        rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
+        rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
+        rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
 
-      rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
-      rowField('图标数量', iconCountCtl(sk), '拖滑块或点 − / + · 右键圆阵里的图标可单独删'),
-      rowField('圆阵图标', iconSlots(sk), '点槽位 → 去左侧图标库点一个；右键删掉这一枚'),
-      rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
-      rowField(sk.layout === 'swiss' ? '图标（主 + 圆阵）' : '主图标', icb, '点槽位 → 去左侧图标库点一个'),
-      rowField('对齐画布', alignBar(), '先点一块再对齐'),
-      reset
-    ]));
+        rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
+        rowField('图标数量', iconCountCtl(sk), '拖滑块或点 − / + · 右键圆阵里的图标可单独删'),
+        rowField('圆阵图标', iconSlots(sk), '点槽位 → 去左侧图标库点一个；右键删掉这一枚'),
+        rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
+        rowField(sk.layout === 'swiss' ? '图标（主 + 圆阵）' : '主图标', icb, '点槽位 → 去左侧图标库点一个'),
+        rowField('对齐画布', alignBar(), '先点一块再对齐'),
+        reset
+      ];
+    }
+    out.appendChild(group('skills · ' + (LAYOUT_NAME[sk.layout] || '报纸头版 press'), rows));
 
     var note = el('div', 'note');
     note.innerHTML = '<b>这一套就是 skills 真源</b>：几何、字号、描边、圆阵全部由 cover-studio 的渲染器算，' +
