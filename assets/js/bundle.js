@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T06:19:50.759Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T06:25:47.622Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3311,6 +3311,39 @@ CV.SK = {
     applyOffsets(st, sk.off || {});
     applyScale(st, sk.scale || {});
     host.appendChild(root);
+  /* 用户「再加一个」的元素：克隆原元素 → 外观完全一致（必须在挂载之后跑，否则量到 0 尺寸） */
+  function materializeClones(st, sk) {
+
+    (sk.clones || []).forEach(function (c, i) {
+      var src = st.querySelector('[data-sk="' + c.key + '"]');
+      if (!src) return;
+      var box = document.createElement('div');
+      box.className = 'sk-clone-box';
+      box.setAttribute('data-sk', 'clone:' + c.id);
+      var off = (sk.off || {})['clone:' + c.id] || { x: 0, y: 0 };
+      /* SVG 元素没有 offsetLeft，统一用 rect 换算回 stage 本地坐标 */
+      var sr = st.getBoundingClientRect();
+      var rr = src.getBoundingClientRect();
+      var kk2 = (st.offsetWidth ? (sr.width / st.offsetWidth) : 1) || 1;
+      var SWc = st.offsetWidth || 1080, SHc = st.offsetHeight || 1080;
+      var lx = (rr.left - sr.left) / kk2, ly = (rr.top - sr.top) / kk2;
+      var lw = rr.width / kk2, lh = rr.height / kk2;
+      box.style.cssText = 'position:absolute;z-index:24;cursor:move;overflow:visible;' +
+        'left:' + Math.round(lx + SWc * 0.05 + i * 18 + off.x) + 'px;' +
+        'top:' + Math.round(ly + SHc * 0.06 + i * 18 + off.y) + 'px;' +
+        'width:' + Math.round(lw) + 'px;height:' + Math.round(lh) + 'px;';
+      var cp = src.cloneNode(true);
+      cp.removeAttribute('data-sk');
+      if (cp.style) { cp.style.position = 'absolute'; cp.style.left = '0'; cp.style.top = '0'; }
+      if (cp.querySelectorAll) {
+        [].forEach.call(cp.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+      }
+      box.appendChild(cp);
+      st.appendChild(box);
+    });
+  }
+    materializeClones(st, sk);
+
     /* 字体晚到的话，量出来的字号是错的：就绪后按同一份 doc 再排一次 */
     if (!fontsDone) ensureFonts(function () {
       var App = window.App;
@@ -3351,6 +3384,39 @@ CV.SK = {
     issue: function () { return { text: 'AI 日报 | 第 ' + (CV.resolveIssue ? CV.resolveIssue(window.App.doc.skill) : '') + ' 期', size: 0.034, color: '#1f2937', weight: 800, x: 0.06, y: 0.93, w: 0.5 }; },
     note: function () { return { text: '备注：在这里写一行说明', size: 0.024, color: '#6b7280', weight: 500, x: 0.06, y: 0.965, w: 0.7 }; }
   };
+  /* 这套版式里实际渲染出来的每个元素，都能「再加一个」——克隆原元素，保证一模一样 */
+  CV.SK_BLOCK_LABEL = { date: '日期票据', masthead: '报头', hero: '主视觉图标', title: '主标题',
+    brand: '品牌名', product: '产品名', rule: '色条', kicker: '副标行', icons: '图标圆阵', badge: '圆阵徽章' };
+  CV.skListBlocks = function () {
+    var st = document.querySelector('.cv-skill');
+    if (!st) return [];
+    var keys = [];
+    [].forEach.call(st.querySelectorAll('[data-sk]'), function (e) {
+      var k = e.getAttribute('data-sk');
+      if (!k || /^badge\d+$/.test(k) || /^(extra|clone):/.test(k)) return;
+      if (keys.indexOf(k) < 0) keys.push(k);
+    });
+    return keys.map(function (k) { return { key: k, label: CV.SK_BLOCK_LABEL[k] || k }; });
+  };
+  CV.skAddClone = function (key) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var sk = App.doc.skill;
+    sk.clones = sk.clones || [];
+    if (sk.clones.length >= 12) { App.toast('最多再复制 12 个', 'err'); return; }
+    sk.clones.push({ id: 'c' + Date.now().toString(36).slice(-5), key: key });
+    App.apply(); App.commit();
+    if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
+    App.toast('已再加一个：' + (CV.SK_BLOCK_LABEL[key] || key), 'ok');
+  };
+  CV.skRemoveClone = function (id) {
+    var App = window.App;
+    if (!App || !App.doc.skill || !App.doc.skill.clones) return;
+    App.doc.skill.clones = App.doc.skill.clones.filter(function (c) { return c.id !== id; });
+    App.apply(); App.commit();
+    if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
+  };
+
   CV.skAddExtra = function (kind) {
     var App = window.App;
     if (!App || !App.doc.skill) return;
@@ -4990,7 +5056,8 @@ Promise.all([
   };
   function buildSkillTextPane(p) {
     var sk = App.doc.skill || {};
-    var rows = SK_TEXT_ROWS[sk.layout] || SK_TEXT_ROWS.press;
+    var live = (CV.skListBlocks && CV.skListBlocks()) || [];
+    var rows = live.length ? live.map(function (o) { return [o.key, o.label]; }) : (SK_TEXT_ROWS[sk.layout] || SK_TEXT_ROWS.press);
     var g = el('div', 'elgroup');
     g.appendChild(el('div', 'elgroup-t', '这套版式里的块（点一下隐藏 / 放回）'));
     rows.forEach(function (r) {
@@ -5003,6 +5070,13 @@ Promise.all([
       b.style.opacity = hidden ? '.62' : '1';
       b.addEventListener('click', function () { CV.skToggleBlock(key); });
       g.appendChild(b);
+      /* 右侧再加一个：克隆这个元素，外观和原版一模一样 */
+      var add = el('button', 'btn sm extra-add');
+      add.type = 'button';
+      add.textContent = '再加一个';
+      add.title = '把「' + name + '」再复制一个到画布';
+      add.addEventListener('click', function (e) { e.stopPropagation(); CV.skAddClone(key); });
+      b.appendChild(add);
     });
     p.appendChild(g);
     /* 加一块：版式自带的块只能隐藏/放回，这里再给「自己加一块」 */
@@ -5015,6 +5089,16 @@ Promise.all([
       b.appendChild(el('span', null, o[1]));
       b.addEventListener('click', function () { CV.skAddExtra(o[0]); });
       g2.appendChild(b);
+    });
+    (sk.clones || []).forEach(function (c) {
+      var row = el('div', 'extra-row');
+      var nm = el('span', 'extra-name', '再加的 · ' + ((CV.SK_BLOCK_LABEL || {})[c.key] || c.key));
+      var del = el('button', 'btn sm', '删');
+      del.type = 'button';
+      del.addEventListener('click', function () { CV.skRemoveClone(c.id); });
+      row.appendChild(nm);
+      row.appendChild(del);
+      g2.appendChild(row);
     });
     (sk.extra || []).forEach(function (it) {
       var row = el('div', 'extra-row');

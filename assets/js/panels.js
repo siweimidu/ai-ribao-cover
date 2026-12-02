@@ -745,7 +745,8 @@
   };
   function buildSkillTextPane(p) {
     var sk = App.doc.skill || {};
-    var rows = SK_TEXT_ROWS[sk.layout] || SK_TEXT_ROWS.press;
+    var live = (CV.skListBlocks && CV.skListBlocks()) || [];
+    var rows = live.length ? live.map(function (o) { return [o.key, o.label]; }) : (SK_TEXT_ROWS[sk.layout] || SK_TEXT_ROWS.press);
     var g = el('div', 'elgroup');
     g.appendChild(el('div', 'elgroup-t', '这套版式里的块（点一下隐藏 / 放回）'));
     rows.forEach(function (r) {
@@ -758,6 +759,13 @@
       b.style.opacity = hidden ? '.62' : '1';
       b.addEventListener('click', function () { CV.skToggleBlock(key); });
       g.appendChild(b);
+      /* 右侧再加一个：克隆这个元素，外观和原版一模一样 */
+      var add = el('button', 'btn sm extra-add');
+      add.type = 'button';
+      add.textContent = '再加一个';
+      add.title = '把「' + name + '」再复制一个到画布';
+      add.addEventListener('click', function (e) { e.stopPropagation(); CV.skAddClone(key); });
+      b.appendChild(add);
     });
     p.appendChild(g);
     /* 加一块：版式自带的块只能隐藏/放回，这里再给「自己加一块」 */
@@ -770,6 +778,16 @@
       b.appendChild(el('span', null, o[1]));
       b.addEventListener('click', function () { CV.skAddExtra(o[0]); });
       g2.appendChild(b);
+    });
+    (sk.clones || []).forEach(function (c) {
+      var row = el('div', 'extra-row');
+      var nm = el('span', 'extra-name', '再加的 · ' + ((CV.SK_BLOCK_LABEL || {})[c.key] || c.key));
+      var del = el('button', 'btn sm', '删');
+      del.type = 'button';
+      del.addEventListener('click', function () { CV.skRemoveClone(c.id); });
+      row.appendChild(nm);
+      row.appendChild(del);
+      g2.appendChild(row);
     });
     (sk.extra || []).forEach(function (it) {
       var row = el('div', 'extra-row');
