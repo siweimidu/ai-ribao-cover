@@ -302,6 +302,7 @@
     st.style.transform = (k === 1 && !ox && !oy) ? '' :
       'translate(' + ox + 'px,' + oy + 'px) scale(' + k + ')';
     tagKeys(st);
+    applyHides(st, sk.hide || {});
     applyOffsets(st, sk.off || {});
     applyScale(st, sk.scale || {});
     host.appendChild(root);
@@ -324,6 +325,29 @@
     /* 圆阵里每一枚单独可拖、可缩放 */
     st.querySelectorAll('.badge').forEach(function (b, i) { b.dataset.sk = 'badge' + i; });
   }
+
+  function applyHides(st, hide) {
+    Object.keys(hide || {}).forEach(function (k) {
+      if (!hide[k]) return;
+      var el2 = st.querySelector('[data-sk="' + k + '"]');
+      if (el2) el2.style.display = 'none';
+    });
+  }
+  CV.applySkillHides = applyHides;
+
+  /* 显示/隐藏一块（skills 版式的「删掉再放回来」） */
+  CV.skToggleBlock = function (key) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var h = App.doc.skill.hide = App.doc.skill.hide || {};
+    h[key] = !h[key];
+    if (!h[key]) delete h[key];
+    App.apply();
+    if (App.pushHist) App.pushHist();
+    if (App.commit) App.commit();
+    if (window.Panels) Panels.syncInspector();
+    App.toast((h[key] ? '已隐藏：' : '已显示：') + ((CV.SK_LABEL || {})[key] || key), 'ok');
+  };
 
   function applyScale(st, scale) {
     Object.keys(scale || {}).forEach(function (key) {

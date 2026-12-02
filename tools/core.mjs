@@ -135,6 +135,18 @@ export async function renderDoc(doc, outName, scale, baseUrl) {
     const err = await page.evaluate('window.__error || null');
     if (err) throw new Error(err);
     await page.evaluate('document.fonts.ready');
+    // 等所有 <img>（品牌图标等）真正加载/解码完再截图，否则圆阵图标会拍成破图占位符
+    await page.evaluate(async () => {
+      const imgs = Array.from(document.images || []);
+      await Promise.all(imgs.map((im) => (im.complete && im.naturalWidth > 0)
+        ? Promise.resolve()
+        : new Promise((res) => {
+            im.addEventListener('load', res, { once: true });
+            im.addEventListener('error', res, { once: true });
+            setTimeout(res, 4000);
+          })));
+    });
+    await page.evaluate(() => new Promise((r) => setTimeout(r, 120)));
     await page.screenshot({ path: outPng, type: 'png', clip: { x: 0, y: 0, width: doc.w, height: doc.h } });
   } finally {
     await page.close();

@@ -664,6 +664,15 @@
         ['顶栏', function (t) { return CV.S('topbar', 'rect', { x: 0, y: 0, w: CV.W, h: 96, color: t.ink }); }],
         ['元信息行', function (t) { return CV.T('meta', '2026.10.28 · 第 561 期 · 22 条', { x: 64, y: 44, w: 620, size: 15, font: 'mono', ls: .16, upper: true, color: t.ink2 }); }],
         ['大标题', function (t) { return CV.T('title', '在这里输入大标题', { x: 64, y: 150, w: 600, size: 92, fit: true, maxH: 300, font: 'heavy', color: t.ink }); }],
+        ['描边大字（黄）', function (t) {
+          return CV.T('title', '在这里输入大标题', {
+            x: 64, y: 190, w: 640, size: 116, fit: true, maxH: 330, font: 'heavy', weight: 900,
+            color: '#f5c33b', stroke: 14, strokeColor: '#14100a', stroke2: 5, stroke2Color: '#ffffff', lh: 1.02
+          });
+        }],
+        ['期号行', function (t) {
+          return CV.T('kicker', 'AI 日报 | 第 561 期', { x: 64, y: 44, w: 560, size: 20, font: 'bold', weight: 700, ls: .04, color: t.ink2 });
+        }],
         ['副标题', function (t) { return CV.T('sub', '副标题，把重点用 [[高亮]] 包住', { x: 64, y: 470, w: 520, size: 23, font: 'bold', lh: 1.6, color: t.ink2 }); }],
         ['分隔线', function (t) { return CV.S('rule', 'bar', { x: 64, y: 120, w: 76, h: 5, color: t.accent }); }],
         ['分类卡', function (t) { return CV.S('pill', 'round', { x: 64, y: 300, w: 180, h: 44, color: t.accent, radius: 12, opacity: .92 }); }]
@@ -720,10 +729,45 @@
     }
   ];
 
+  /* skills 文档的「文字」页：把版式里的块列出来，可隐藏 / 放回 */
+  var SK_TEXT_ROWS = {
+    press: [['date', '日期票据'], ['masthead', '报头 · AI日报 | 第N期'], ['title', '主标题（黄字）'], ['hero', '主视觉图标']],
+    swiss: [['date', '日期票据'], ['masthead', '报头 · AI日报 | 第N期'], ['brand', '品牌名'], ['product', '产品名'],
+            ['rule', '色条'], ['kicker', '副标行'], ['icons', '图标圆阵']]
+  };
+  function buildSkillTextPane(p) {
+    var sk = App.doc.skill || {};
+    var rows = SK_TEXT_ROWS[sk.layout] || SK_TEXT_ROWS.press;
+    var g = el('div', 'elgroup');
+    g.appendChild(el('div', 'elgroup-t', '这套版式里的块（点一下隐藏 / 放回）'));
+    rows.forEach(function (r) {
+      var key = r[0], name = r[1];
+      var hidden = !!(sk.hide && sk.hide[key]);
+      var b = el('button', 'elitem');
+      b.type = 'button';
+      b.appendChild(el('b', null, hidden ? '＋' : '－'));
+      b.appendChild(el('span', null, name + (hidden ? '（已隐藏，点击加回）' : '')));
+      b.style.opacity = hidden ? '.62' : '1';
+      b.addEventListener('click', function () { CV.skToggleBlock(key); });
+      g.appendChild(b);
+    });
+    p.appendChild(g);
+    var pick = el('button', 'btn sm', '选中这些块去改字（双击画布上的块也行）');
+    pick.type = 'button';
+    pick.style.width = '100%';
+    pick.addEventListener('click', function () { App.toast('在画布上双击任意块即可改字', ''); });
+    p.appendChild(pick);
+    var note = el('div', 'note');
+    note.innerHTML = '<b>这一套由 skills 真源排版</b>：块的文字、字号、描边都是真源算的，' +
+      '这里只控制「显示/隐藏」；想换文案用「内容」页或直接双击画布上的块。';
+    p.appendChild(note);
+  }
+
   function buildTextPane() {
     var p = $('#paneText');
     if (!p) return;
     p.innerHTML = '';
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) { buildSkillTextPane(p); return; }
     ELEMENTS.forEach(function (grp) {
       var g = el('div', 'elgroup');
       g.appendChild(el('div', 'elgroup-t', grp.g));
@@ -2157,6 +2201,8 @@
     $$(scope + ' .tab').forEach(function (t) { t.classList.toggle('on', t.dataset.tab === name); });
     $$(scope + ' .pane').forEach(function (p) { p.classList.toggle('on', p.id === 'pane' + name.charAt(0).toUpperCase() + name.slice(1)); });
     if (!right && name === 'icons') renderIcons($('#iconSearchInput') ? $('#iconSearchInput').value : '');
+    /* 文字页要跟着「当前是 skills 版式还是图层风格」重建，否则切了风格还显示旧那套 */
+    if (!right && name === 'text') buildTextPane();
   }
 
   /* ---------- AI 生成 ---------- */
