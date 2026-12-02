@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T05:17:17.822Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T05:28:39.842Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3208,8 +3208,15 @@ CV.SK = {
     lastHost = host; lastOpts = opts;
     host.innerHTML = '';
     var sk = doc.skill || (doc.skill = CV.skillDefaults());
-    var R = CV.skRatioNative(sk.ratio || doc.ratio);
-    var k = Math.max(doc.w / R[0], doc.h / R[1]);
+    /* 竖画幅没有竖版真源（press 的 9:16 规则只有定位没有字号）：改用正方形真源整幅居中，
+       四周留真源底色（letterbox），绝不裁字 */
+    var tallDoc = doc.h > doc.w * 1.1;
+    var squareFallback = tallDoc && (sk.layout !== 'swiss');
+    var RR = squareFallback ? '11' : (sk.ratio || doc.ratio);
+    var R = CV.skRatioNative(RR);
+    var k = squareFallback
+      ? Math.min(doc.w / R[0], doc.h / R[1])
+      : Math.max(doc.w / R[0], doc.h / R[1]);
     var ox = Math.round((doc.w - R[0] * k) / 2);
     var oy = Math.round((doc.h - R[1] * k) / 2);
 
@@ -3224,7 +3231,9 @@ CV.SK = {
     root.appendChild(st);
 
     /* 真源会把 stage.className 整个重写，所以类名要在它跑完之后再挂 */
-    window.renderCover(CV.skillData(doc));
+    var data916 = CV.skillData(doc);
+    if (squareFallback) data916.ratio = '11';
+    window.renderCover(data916);
     st.classList.add('cv-skill');
     st.style.transform = (k === 1 && !ox && !oy) ? '' :
       'translate(' + ox + 'px,' + oy + 'px) scale(' + k + ')';
