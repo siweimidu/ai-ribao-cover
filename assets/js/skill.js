@@ -402,18 +402,16 @@
         'width:' + Math.round(lw) + 'px;height:' + Math.round(lh) + 'px;';
       var cp;
       if (src.tagName.toLowerCase() === 'svg') {
-        /* SVG 搬过去会丢字体规则 → 按「原元素的真实计算样式」重建一段等价文字 */
-        var tx = src.querySelector('text') || src;
-        var cs = getComputedStyle(tx);
-        var strokeW = parseFloat(cs.strokeWidth || '0') || 0;
-        var txt = (tx.textContent || '').trim();
-        cp = document.createElement('div');
-        cp.textContent = txt;
-        cp.style.cssText =
-          'position:absolute;left:0;top:0;white-space:pre;line-height:1;' +
-          'font-family:' + cs.fontFamily + ';font-size:' + cs.fontSize + ';font-weight:' + cs.fontWeight + ';' +
-          'letter-spacing:' + cs.letterSpacing + ';color:' + (cs.fill && cs.fill !== 'none' ? cs.fill : cs.color) + ';' +
-          (strokeW ? '-webkit-text-stroke:' + strokeW + 'px ' + (cs.stroke && cs.stroke !== 'none' ? cs.stroke : '#fff') + ';paint-order:stroke fill;' : '');
+        /* SVG 整棵克隆：类名/属性都保留，白色描边光晕、字重、字距全部随原规则生效 */
+        cp = src.cloneNode(true);
+        cp.removeAttribute('data-sk');
+        cp.style.position = 'absolute'; cp.style.left = '0'; cp.style.top = '0';
+        var wAttr = parseFloat(src.getAttribute('width')) || 0;
+        var hAttr = parseFloat(src.getAttribute('height')) || 0;
+        if (wAttr && hAttr) {
+          box.style.width = wAttr + 'px';
+          box.style.height = hAttr + 'px';
+        }
       } else {
         cp = src.cloneNode(true);
         if (cp.style) { cp.style.position = 'absolute'; cp.style.left = '0'; cp.style.top = '0'; }

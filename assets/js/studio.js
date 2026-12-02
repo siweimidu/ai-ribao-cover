@@ -1952,6 +1952,13 @@
       return;
     }
     var skSel = (CV.isSkillDoc && CV.isSkillDoc(App.doc)) ? (CV.skolSel && CV.skolSel.key) : null;
+    /* 选中的是「再加一个」出来的克隆 → Delete/Backspace 直接删掉它 */
+    if (skSel && /^clone:/.test(String(skSel)) && (e.key === 'Delete' || e.key === 'Backspace')) {
+      e.preventDefault();
+      CV.skRemoveClone(String(skSel).slice(6));
+      CV.skolSel = null;
+      return;
+    }
     if (skSel && (e.key === 'Delete' || e.key === 'Backspace')) {
       e.preventDefault(); CV.skResetOffset(skSel); App.pushHist(); App.apply(); App.commit(); return;
     }
