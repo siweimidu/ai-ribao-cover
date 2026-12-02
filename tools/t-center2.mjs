@@ -1,0 +1,24 @@
+import { launch } from 'file:///C:/Users/35238/.agents/skills/ai-daily-video/scripts/chrome.mjs';
+const b = await launch(); const p = await b.newPage();
+await p.setViewport({ width: 1600, height: 1000 });
+await p.evaluateOnNewDocument(() => { try { localStorage.clear(); } catch (e) {} });
+await p.goto('http://127.0.0.1:7791/index.html', { waitUntil: 'domcontentloaded' });
+await p.waitForFunction('!!(window.CV && window.App && App.doc)');
+await new Promise(r => setTimeout(r, 1600));
+var out = await p.evaluate(async function () {
+  App.recompose({ style: 'swiss2', layout: 'swiss', ratio: '169' });
+  await new Promise(r => setTimeout(r, 900));
+  CV.skAddClone('brand');
+  await new Promise(r => setTimeout(r, 700));
+  var st = document.querySelector('.cv-skill');
+  var box = document.querySelector('.sk-clone-box');
+  var a = st.getBoundingClientRect(), c = box.getBoundingClientRect();
+  var before = { stageC: [Math.round(a.left + a.width / 2), Math.round(a.top + a.height / 2)], cloneC: [Math.round(c.left + c.width / 2), Math.round(c.top + c.height / 2)] };
+  CV.skCenter('clone:' + App.doc.skill.clones[0].id);
+  await new Promise(r => setTimeout(r, 600));
+  var box2 = document.querySelector('.sk-clone-box');
+  var d = box2.getBoundingClientRect();
+  return { before: before, after: { stageC: before.stageC, cloneC: [Math.round(d.left + d.width / 2), Math.round(d.top + d.height / 2)] } };
+});
+console.log(JSON.stringify(out));
+await b.close(); process.exit(0);

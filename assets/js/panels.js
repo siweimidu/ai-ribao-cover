@@ -785,16 +785,24 @@
     (sk.clones || []).forEach(function (c) {
       var row = el('div', 'extra-row');
       var nm = el('span', 'extra-name', '再加的 · ' + ((CV.SK_BLOCK_LABEL || {})[c.key] || c.key));
+      var mid = el('button', 'btn sm', '居中');
+      mid.type = 'button';
+      mid.addEventListener('click', function () { CV.skCenter('clone:' + c.id); });
       var del = el('button', 'btn sm', '删');
       del.type = 'button';
       del.addEventListener('click', function () { CV.skRemoveClone(c.id); });
       row.appendChild(nm);
+      row.appendChild(mid);
       row.appendChild(del);
       g2.appendChild(row);
     });
     (sk.extra || []).forEach(function (it) {
       var row = el('div', 'extra-row');
       var nm = el('span', 'extra-name', (it.kind === 'datebox' ? '票据框 · ' : '') + ((it.text || '').replace(/\n/g, ' ').slice(0, 12) || '(空)'));
+      var mid2 = el('button', 'btn sm', '居中');
+      mid2.type = 'button';
+      mid2.addEventListener('click', function () { CV.skCenter('extra:' + it.id); });
+      row.appendChild(mid2);
       var del = el('button', 'btn sm', '删');
       del.type = 'button';
       del.addEventListener('click', function () { CV.skRemoveExtra(it.id); });

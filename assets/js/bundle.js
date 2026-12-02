@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T08:44:18.981Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T08:53:06.778Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3471,6 +3471,24 @@ CV.SK = {
     if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
     App.toast('已再加一个：' + (CV.SK_BLOCK_LABEL[key] || key), 'ok');
   };
+  /* 把任意块（含 clone:/extra:）一键挪到画布正中 */
+  CV.skCenter = function (key) {
+    var App = window.App;
+    var st = document.querySelector('.cv-skill');
+    var el = CV.skillEl(key);
+    if (!App || !st || !el) return;
+    var sr = st.getBoundingClientRect(), er = el.getBoundingClientRect();
+    var k = (st.offsetWidth ? sr.width / st.offsetWidth : 1) || 1;
+    var dx = (sr.left + sr.width / 2) - (er.left + er.width / 2);
+    var dy = (sr.top + sr.height / 2) - (er.top + er.height / 2);
+    var sk = App.doc.skill;
+    sk.off = sk.off || {};
+    var cur = sk.off[key] || { x: 0, y: 0 };
+    sk.off[key] = { x: Math.round(cur.x + dx / k), y: Math.round(cur.y + dy / k) };
+    App.apply(); App.commit();
+    if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
+  };
+
   CV.skRemoveClone = function (id) {
     var App = window.App;
     if (!App || !App.doc.skill || !App.doc.skill.clones) return;
@@ -5211,16 +5229,24 @@ Promise.all([
     (sk.clones || []).forEach(function (c) {
       var row = el('div', 'extra-row');
       var nm = el('span', 'extra-name', '再加的 · ' + ((CV.SK_BLOCK_LABEL || {})[c.key] || c.key));
+      var mid = el('button', 'btn sm', '居中');
+      mid.type = 'button';
+      mid.addEventListener('click', function () { CV.skCenter('clone:' + c.id); });
       var del = el('button', 'btn sm', '删');
       del.type = 'button';
       del.addEventListener('click', function () { CV.skRemoveClone(c.id); });
       row.appendChild(nm);
+      row.appendChild(mid);
       row.appendChild(del);
       g2.appendChild(row);
     });
     (sk.extra || []).forEach(function (it) {
       var row = el('div', 'extra-row');
       var nm = el('span', 'extra-name', (it.kind === 'datebox' ? '票据框 · ' : '') + ((it.text || '').replace(/\n/g, ' ').slice(0, 12) || '(空)'));
+      var mid2 = el('button', 'btn sm', '居中');
+      mid2.type = 'button';
+      mid2.addEventListener('click', function () { CV.skCenter('extra:' + it.id); });
+      row.appendChild(mid2);
       var del = el('button', 'btn sm', '删');
       del.type = 'button';
       del.addEventListener('click', function () { CV.skRemoveExtra(it.id); });
