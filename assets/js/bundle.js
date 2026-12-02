@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T06:25:47.622Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T06:29:40.587Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3329,15 +3329,32 @@ CV.SK = {
       var lx = (rr.left - sr.left) / kk2, ly = (rr.top - sr.top) / kk2;
       var lw = rr.width / kk2, lh = rr.height / kk2;
       box.style.cssText = 'position:absolute;z-index:24;cursor:move;overflow:visible;' +
-        'left:' + Math.round(lx + SWc * 0.05 + i * 18 + off.x) + 'px;' +
-        'top:' + Math.round(ly + SHc * 0.06 + i * 18 + off.y) + 'px;' +
+        /* 逐个往下错开「自身高度 + 12px」，加多个不会叠成一坨 */
+        'left:' + Math.round(lx + SWc * 0.02 + i * 16 + off.x) + 'px;' +
+        'top:' + Math.round(ly + (lh + 12) * (i + 1) + off.y) + 'px;' +
         'width:' + Math.round(lw) + 'px;height:' + Math.round(lh) + 'px;';
-      var cp = src.cloneNode(true);
-      cp.removeAttribute('data-sk');
-      if (cp.style) { cp.style.position = 'absolute'; cp.style.left = '0'; cp.style.top = '0'; }
-      if (cp.querySelectorAll) {
-        [].forEach.call(cp.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+      var cp;
+      if (src.tagName.toLowerCase() === 'svg') {
+        /* SVG 搬过去会丢字体规则 → 按「原元素的真实计算样式」重建一段等价文字 */
+        var tx = src.querySelector('text') || src;
+        var cs = getComputedStyle(tx);
+        var strokeW = parseFloat(cs.strokeWidth || '0') || 0;
+        var txt = (tx.textContent || '').trim();
+        cp = document.createElement('div');
+        cp.textContent = txt;
+        cp.style.cssText =
+          'position:absolute;left:0;top:0;white-space:pre;line-height:1;' +
+          'font-family:' + cs.fontFamily + ';font-size:' + cs.fontSize + ';font-weight:' + cs.fontWeight + ';' +
+          'letter-spacing:' + cs.letterSpacing + ';color:' + (cs.fill && cs.fill !== 'none' ? cs.fill : cs.color) + ';' +
+          (strokeW ? '-webkit-text-stroke:' + strokeW + 'px ' + (cs.stroke && cs.stroke !== 'none' ? cs.stroke : '#fff') + ';paint-order:stroke fill;' : '');
+      } else {
+        cp = src.cloneNode(true);
+        if (cp.style) { cp.style.position = 'absolute'; cp.style.left = '0'; cp.style.top = '0'; }
+        if (cp.querySelectorAll) {
+          [].forEach.call(cp.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+        }
       }
+      cp.removeAttribute && cp.removeAttribute('data-sk');
       box.appendChild(cp);
       st.appendChild(box);
     });
@@ -3403,8 +3420,9 @@ CV.SK = {
     if (!App || !App.doc.skill) return;
     var sk = App.doc.skill;
     sk.clones = sk.clones || [];
-    if (sk.clones.length >= 12) { App.toast('最多再复制 12 个', 'err'); return; }
-    sk.clones.push({ id: 'c' + Date.now().toString(36).slice(-5), key: key });
+    if (sk.clones.length >= 40) { App.toast('已经加到 40 个了，先删几个吧', 'err'); return; }
+    CV.__cloneSeq = (CV.__cloneSeq || 0) + 1;
+    sk.clones.push({ id: 'c' + CV.__cloneSeq + '_' + Math.floor(Math.random() * 1e4), key: key });
     App.apply(); App.commit();
     if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
     App.toast('已再加一个：' + (CV.SK_BLOCK_LABEL[key] || key), 'ok');
