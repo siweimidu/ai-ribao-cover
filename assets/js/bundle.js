@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T08:13:56.638Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T08:40:58.409Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -6215,32 +6215,21 @@ Promise.all([
   }
 
   /* 数量：滑块 + − / + 三个入口 */
+  /* 图标数量：与「缩放」同款——整条滑杆 + 右侧数值，没有 −/＋。
+     9 档若用 step=1，拇指只在 9 个点之间跳，手感就是「一格一格卡」；
+     这里 step=0.1 让拇指连续滑动，取整才是真正枚数。 */
   function iconCountCtl(sk) {
-    var wrap = el('div', 'sk-count');
-    var minus = el('button', 'btn sm', '−');
-    minus.type = 'button';
-    minus.title = '少一个';
-    minus.addEventListener('click', function () { CV.skSetIconCount(effIconCount(sk) - 1); Panels.syncInspector(); });
-    var sl = slider(effIconCount(sk), 1, 9, 1, function (v) {
-      App.doc.skill.iconCount = v;       /* 拖动中只改数字，不动画布 → 跟手不卡 */
-    }, function (v) { return v + ' 个'; }, function () {
-      CV.skSet('iconCount', App.doc.skill.iconCount || effIconCount(App.doc.skill), true);  /* 松手才重排 */
+    var cur = effIconCount(sk);
+    return slider(cur, 1, 9, 0.1, function (v) {
+      var n = Math.max(1, Math.min(9, Math.round(v)));
+      if (App.doc.skill.iconCount !== n) App.doc.skill.iconCount = n;   /* 拖动中只记数字，不重排 */
+    }, function (v) { return Math.round(v) + ' 个'; }, function (v) {
+      var n = Math.max(1, Math.min(9, Math.round(v)));
+      CV.skSet('iconCount', n, true);                                   /* 松手才重排一次 */
       App.commit();
       Panels.syncInspector();
     });
-    var inp = sl.querySelector('input'), val = sl.querySelector('.val');
-    if (inp) inp.style.flex = '1';
-    var plus = el('button', 'btn sm', '＋');
-    plus.type = 'button';
-    plus.title = '多一个';
-    plus.addEventListener('click', function () { CV.skSetIconCount(effIconCount(sk) + 1); Panels.syncInspector(); });
-    wrap.appendChild(minus);
-    if (inp) wrap.appendChild(inp);
-    if (val) wrap.appendChild(val);
-    wrap.appendChild(plus);
-    return wrap;
   }
-
   /* 选中块的缩放 */
   function scaleCtl() {
     var key = (CV.skolSel && CV.skolSel.key) || null;
