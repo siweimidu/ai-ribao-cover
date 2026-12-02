@@ -453,9 +453,12 @@
         var t = x.t, L = x.L;
         x.add(CV.S('b1', 'circle', { x: -170, y: -140, w: 520, h: 520, color: '#ffffff', opacity: .62 }));
         x.add(CV.S('b2', 'circle', { x: 860, y: 430, w: 420, h: 420, color: '#ffe4ee', opacity: .7 }));
-        x.add(CV.S('card', 'round', { x: 678, y: 148, w: 424, h: 424, color: t.card, radius: 32, opacity: .96, bw: 1, bc: 'rgba(42,32,40,.07)' }));
-        var ic = find(L, 'icon');
-        if (ic) merge(ic, { x: 730, y: 200, w: 320, h: 320 });
+        /* 竖画幅是把横母版挤进窄高画布：卡片+图标塞不下，直接收掉，只留渐变与文字 */
+        var vertP = !!x.vertical;
+        x.add(CV.S('card', 'round', { x: 678, y: 148, w: 424, h: 424, color: t.card, radius: 32, opacity: vertP ? 0 : .96, bw: 1, bc: 'rgba(42,32,40,.07)' }));
+        var ic = find(L, 'icon') || (x.under || []).filter(function (l) { return l && l.type === 'icon'; })[0];
+        /* 竖版直接隐藏（共享版式的图标会被「对齐到最近的圆」再搬回左上角压住标题） */
+        if (ic) merge(ic, vertP ? { hidden: true, opacity: 0 } : { x: 730, y: 200, w: 320, h: 320, opacity: 1, hidden: false });
         var ti = find(L, 'title');
         if (ti) merge(ti, { w: 580, size: 82 });
         var sb = find(L, 'sub');
@@ -1787,7 +1790,9 @@
     merge(find(L, 'foot'), p.foot);
     var under = [];
     var addU = function (o) { under.push(o); return o; };
-    var ctx = { t: t, c: c, add: addU, top: add, L: L, layout: lay, W: W, H: H, p: p, brand: (window.App && App.doc && App.doc.brand) || null, bgOverride: null };
+    var ctx = { t: t, c: c, add: addU, top: add, L: L, layout: lay, W: W, H: H, p: p,
+      ratio: RT.id, vertical: RT.h > RT.w, under: under,
+      brand: (window.App && App.doc && App.doc.brand) || null, bgOverride: null };
     if (LO.tall) tallDecor(p, ctx);
     else if (p.decor) p.decor(ctx);
     if (p.post) p.post(ctx);

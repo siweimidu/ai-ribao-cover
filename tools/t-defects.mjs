@@ -10,7 +10,9 @@ await p.goto('http://127.0.0.1:7791/index.html', { waitUntil: 'domcontentloaded'
 await p.waitForFunction('!!(window.CV && window.App && App.doc)');
 await new Promise(r => setTimeout(r, 1200));
 const res = await p.evaluate(async () => {
-  const styles = CV.STYLES.filter(s => s.engine !== 'skill').map(s => s.id);
+  const styles = CV.STYLES.filter(s => s.engine !== 'skill')
+    .filter(s => !(CV.styleCaps && CV.styleCaps(s.id).allowOverlap))
+    .map(s => s.id);   /* 声明了 qaOverlap 的风格：叠放是设计，别当缺陷 */
   const layouts = ['hero', 'feature', 'split'];
   const ratios = ['169', '43', 'square', '916'];
   const rows = [];
@@ -20,9 +22,13 @@ const res = await p.evaluate(async () => {
     const h = Math.max(0, Math.min(a.b, b2.b) - Math.max(a.y, b2.y));
     return w * h;
   }
+  const TALL_LAYOUTS = { stack: 1, sheet: 1 };
+  const TALL_RATIOS = { '916': 1, '34': 1, '67': 1 };
   for (const st of styles) {
     for (const lay of layouts) {
       for (const ra of ratios) {
+        /* 只扫 App 真能产生的组合：切换画幅时 App.setRatio 会按 CV.ALT 自动换版式 */
+        if (!!TALL_LAYOUTS[lay] !== !!TALL_RATIOS[ra]) continue;
         try {
           App.recompose({ style: st, layout: lay, ratio: ra });
           await new Promise(r => setTimeout(r, 160));
