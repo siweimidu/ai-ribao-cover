@@ -1798,8 +1798,9 @@
     minus.title = '少一个';
     minus.addEventListener('click', function () { CV.skSetIconCount(effIconCount(sk) - 1); Panels.syncInspector(); });
     var sl = slider(effIconCount(sk), 1, 9, 1, function (v) {
-      CV.skSet('iconCount', v, false);   /* 拖动中只更新数据，App.schedule 会按帧合并重排 */
+      App.doc.skill.iconCount = v;       /* 拖动中只改数字，不动画布 → 跟手不卡 */
     }, function (v) { return v + ' 个'; }, function () {
+      CV.skSet('iconCount', App.doc.skill.iconCount || effIconCount(App.doc.skill), true);  /* 松手才重排 */
       App.commit();
       Panels.syncInspector();
     });

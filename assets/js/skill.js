@@ -1056,7 +1056,10 @@
     var sx = rr.width / root.offsetWidth;
     var ta = document.createElement('textarea');
     ta.dataset.skEdit = field;
-    ta.value = String(App.doc.skill[field] == null ? '' : App.doc.skill[field]);
+    /* 报头/期号这类字段默认是空的（由版式按日期算），直接读字段会得到空白输入框 → 退回元素上真实文字 */
+    var fv = App.doc.skill[field];
+    if (fv == null || String(fv).trim() === '') fv = CV.nodeText(CV.skillEl(key));
+    ta.value = String(fv == null ? '' : fv);
     ta.style.cssText = 'position:fixed;z-index:9999;left:' + (rr.left + box.x * sx) + 'px;top:' + (rr.top + box.y * sx) +
       'px;width:' + Math.max(120, box.w * sx) + 'px;min-height:' + Math.max(28, Math.min(240, box.h * sx)) +
       'px;font:600 14px/1.5 system-ui,sans-serif;padding:6px 8px;border:2px solid #2f6bff;border-radius:6px;' +

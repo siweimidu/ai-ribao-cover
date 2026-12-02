@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T06:52:22.275Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T07:03:23.385Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3989,7 +3989,10 @@ CV.SK = {
     var sx = rr.width / root.offsetWidth;
     var ta = document.createElement('textarea');
     ta.dataset.skEdit = field;
-    ta.value = String(App.doc.skill[field] == null ? '' : App.doc.skill[field]);
+    /* 报头/期号这类字段默认是空的（由版式按日期算），直接读字段会得到空白输入框 → 退回元素上真实文字 */
+    var fv = App.doc.skill[field];
+    if (fv == null || String(fv).trim() === '') fv = CV.nodeText(CV.skillEl(key));
+    ta.value = String(fv == null ? '' : fv);
     ta.style.cssText = 'position:fixed;z-index:9999;left:' + (rr.left + box.x * sx) + 'px;top:' + (rr.top + box.y * sx) +
       'px;width:' + Math.max(120, box.w * sx) + 'px;min-height:' + Math.max(28, Math.min(240, box.h * sx)) +
       'px;font:600 14px/1.5 system-ui,sans-serif;padding:6px 8px;border:2px solid #2f6bff;border-radius:6px;' +
@@ -6216,8 +6219,9 @@ Promise.all([
     minus.title = '少一个';
     minus.addEventListener('click', function () { CV.skSetIconCount(effIconCount(sk) - 1); Panels.syncInspector(); });
     var sl = slider(effIconCount(sk), 1, 9, 1, function (v) {
-      CV.skSet('iconCount', v, false);   /* 拖动中只更新数据，App.schedule 会按帧合并重排 */
+      App.doc.skill.iconCount = v;       /* 拖动中只改数字，不动画布 → 跟手不卡 */
     }, function (v) { return v + ' 个'; }, function () {
+      CV.skSet('iconCount', App.doc.skill.iconCount || effIconCount(App.doc.skill), true);  /* 松手才重排 */
       App.commit();
       Panels.syncInspector();
     });
