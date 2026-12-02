@@ -611,3 +611,13 @@ label.seclabel .hint{float:right;font-family:var(--font-mono);font-size:10.5px;f
 /* 表单行更松快 */
 .modal .modal-b .field { margin-bottom: 14px; }
 .modal .modal-b textarea, .modal .modal-b .input { border-radius: 10px; }
+
+/* 弹窗：底栏与内容同宽对齐，按钮不再越出圆角 */
+.modal { overflow: hidden; }
+.modal .modal-b { overflow: auto; }
+.modal .modal-f {
+  margin: 0; padding: 14px 22px 16px; gap: 10px;
+  border-radius: 0 0 16px 16px; background: #fff;
+}
+.modal .modal-f .btn { height: 40px; }
+.modal .modal-f .btn.primary { min-width: 116px; }
