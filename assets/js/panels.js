@@ -42,15 +42,23 @@
     i.addEventListener('input', function () { oninput(parseFloat(i.value) || 0); });
     return i;
   }
-  function slider(value, min, max, step, oninput, fmt) {
+  function slider(value, min, max, step, oninput, fmt, oncommit) {
     var wrap = el('div', 'slider');
     var r = document.createElement('input');
     r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = value;
     var v = el('span', 'val', fmt ? fmt(value) : value);
+    var raf = 0, last = value;
+    /* 拖动中用 rAF 合并高频 input，松手才提交 → 滑杆跟手 */
     r.addEventListener('input', function () {
       var x = parseFloat(r.value);
+      last = x;
       v.textContent = fmt ? fmt(x) : x;
-      oninput(x);
+      if (!raf) raf = requestAnimationFrame(function () { raf = 0; oninput(last); });
+    });
+    r.addEventListener('change', function () {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      oninput(last);
+      if (oncommit) oncommit(last);
     });
     wrap.appendChild(r); wrap.appendChild(v);
     return wrap;
@@ -752,6 +760,28 @@
       g.appendChild(b);
     });
     p.appendChild(g);
+    /* 加一块：版式自带的块只能隐藏/放回，这里再给「自己加一块」 */
+    var g2 = el('div', 'elgroup');
+    g2.appendChild(el('div', 'elgroup-t', '＋ 再加一块（可拖动、可删）'));
+    [['date', '日期票据'], ['issue', '期号行'], ['note', '备注行']].forEach(function (o) {
+      var b = el('button', 'elitem');
+      b.type = 'button';
+      b.appendChild(el('b', null, '＋'));
+      b.appendChild(el('span', null, o[1]));
+      b.addEventListener('click', function () { CV.skAddExtra(o[0]); });
+      g2.appendChild(b);
+    });
+    (sk.extra || []).forEach(function (it) {
+      var row = el('div', 'extra-row');
+      var nm = el('span', 'extra-name', (it.text || '').slice(0, 12) || '(空)');
+      var del = el('button', 'btn sm', '删');
+      del.type = 'button';
+      del.addEventListener('click', function () { CV.skRemoveExtra(it.id); });
+      row.appendChild(nm);
+      row.appendChild(del);
+      g2.appendChild(row);
+    });
+    p.appendChild(g2);
     var pick = el('button', 'btn sm', '选中这些块去改字（双击画布上的块也行）');
     pick.type = 'button';
     pick.style.width = '100%';
@@ -1366,13 +1396,16 @@
     var wrap = el('div', 'sk-count');
     var minus = el('button', 'btn sm', '−');
     minus.type = 'button';
-    minus.addEventListener('click', function () { App.clusterSetCount(n - 1); });
-    var sl = slider(n, 1, 9, 1, function (v) { App.clusterSetCount(v); }, function (v) { return v + ' 个'; });
+    minus.addEventListener('click', function () { App.clusterSetCount(n - 1, { quiet: true }); App.commit(); Panels.syncInspector(); });
+    var sl = slider(n, 1, 9, 1,
+      function (v) { App.clusterSetCount(v, { quiet: true }); },
+      function (v) { return v + ' 个'; },
+      function () { App.commit(); if (window.Panels) Panels.syncInspector(); });
     var inp = sl.querySelector('input'), val = sl.querySelector('.val');
     if (inp) inp.style.flex = '1';
     var plus = el('button', 'btn sm', '＋');
     plus.type = 'button';
-    plus.addEventListener('click', function () { App.clusterSetCount(n + 1); });
+    plus.addEventListener('click', function () { App.clusterSetCount(n + 1, { quiet: true }); App.commit(); Panels.syncInspector(); });
     wrap.appendChild(minus);
     if (inp) wrap.appendChild(inp);
     if (val) wrap.appendChild(val);
@@ -1747,8 +1780,11 @@
     minus.title = '少一个';
     minus.addEventListener('click', function () { CV.skSetIconCount(effIconCount(sk) - 1); Panels.syncInspector(); });
     var sl = slider(effIconCount(sk), 1, 9, 1, function (v) {
-      CV.skSet('iconCount', v);
-    }, function (v) { return v + ' 个'; });
+      CV.skSet('iconCount', v, false);   /* 拖动中只更新数据，App.schedule 会按帧合并重排 */
+    }, function (v) { return v + ' 个'; }, function () {
+      App.commit();
+      Panels.syncInspector();
+    });
     var inp = sl.querySelector('input'), val = sl.querySelector('.val');
     if (inp) inp.style.flex = '1';
     var plus = el('button', 'btn sm', '＋');
@@ -2219,6 +2255,7 @@
   /* ---------- Tab ---------- */
   /* 文字页是否与当前文档匹配（引擎 + 风格），不匹配就重建 */
   var textPaneSig = '';
+  function textDirty() { textPaneSig = ''; }
   function syncText() {
     var p = $('#paneText');
     if (!p) return;
@@ -2780,7 +2817,7 @@
   window.Panels = {
     init: init, afterBoot: afterBoot,
     syncInspector: syncInspector, syncLayers: syncLayers, syncStyles: syncStyles, syncContent: syncContent,
-    syncHist: syncHist, showShot: showShot, syncCanvas: syncCanvas, syncText: syncText, commit: function () { if (App) App.commit(); },
+    syncHist: syncHist, showShot: showShot, syncCanvas: syncCanvas, syncText: syncText, textDirty: textDirty, commit: function () { if (App) App.commit(); },
     smartParse: smartParse
   };
 })();

@@ -340,6 +340,19 @@
         });
       }
     }
+    /* 用户自己加的额外文字块 */
+    (sk.extra || []).forEach(function (it) {
+      var SW2 = st.offsetWidth || 1080, SH2 = st.offsetHeight || 1080;
+      var d = document.createElement('div');
+      d.className = 'sk-extra-block';
+      d.setAttribute('data-sk', 'extra:' + it.id);
+      d.textContent = it.text || '';
+      d.style.cssText = 'position:absolute;left:' + Math.round(it.x * SW2) + 'px;top:' + Math.round(it.y * SH2) + 'px;' +
+        'width:' + Math.round((it.w || 0.5) * SW2) + 'px;font-size:' + Math.round((it.size || 0.03) * SW2) + 'px;' +
+        'font-weight:' + (it.weight || 700) + ';color:' + (it.color || '#111') + ';line-height:1.25;z-index:26;' +
+        'font-family:"MiSans Heavy","Noto Sans SC",sans-serif;';
+      st.appendChild(d);
+    });
     applyHides(st, sk.hide || {});
     applyOffsets(st, sk.off || {});
     applyScale(st, sk.scale || {});
@@ -374,6 +387,37 @@
   CV.applySkillHides = applyHides;
 
   /* 显示/隐藏一块（skills 版式的「删掉再放回来」） */
+  /* 额外文字块：这套版式自带的块之外，用户还能自己加（渲染在舞台上层，可拖可删） */
+  var EXTRA_PRESET = {
+    date: function () { return { text: CV.todayStr().replace(/-/g, '.'), size: 0.052, color: '#c0362c', weight: 900, x: 0.06, y: 0.86, w: 0.3 }; },
+    issue: function () { return { text: 'AI 日报 | 第 ' + (CV.resolveIssue ? CV.resolveIssue(window.App.doc.skill) : '') + ' 期', size: 0.034, color: '#1f2937', weight: 800, x: 0.06, y: 0.93, w: 0.5 }; },
+    note: function () { return { text: '备注：在这里写一行说明', size: 0.024, color: '#6b7280', weight: 500, x: 0.06, y: 0.965, w: 0.7 }; }
+  };
+  CV.skAddExtra = function (kind) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var sk = App.doc.skill;
+    sk.extra = sk.extra || [];
+    if (sk.extra.length >= 8) { App.toast('最多再加 8 块', 'err'); return; }
+    var base = (EXTRA_PRESET[kind] || EXTRA_PRESET.note)();
+    sk.extra.push({
+      id: 'x' + Date.now().toString(36).slice(-5),
+      kind: kind, text: base.text, size: base.size, color: base.color, weight: base.weight,
+      x: Math.min(0.9, base.x + sk.extra.length * 0.02), y: Math.min(0.96, base.y + sk.extra.length * 0.02), w: base.w
+    });
+    App.apply();
+    App.commit();
+    if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
+    App.toast('已加一块：' + ({ date: '日期票据', issue: '期号行', note: '备注行' })[kind], 'ok');
+  };
+  CV.skRemoveExtra = function (id) {
+    var App = window.App;
+    if (!App || !App.doc.skill || !App.doc.skill.extra) return;
+    App.doc.skill.extra = App.doc.skill.extra.filter(function (e) { return e.id !== id; });
+    App.apply(); App.commit();
+    if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
+  };
+
   CV.skToggleBlock = function (key) {
     var App = window.App;
     if (!App || !App.doc.skill) return;

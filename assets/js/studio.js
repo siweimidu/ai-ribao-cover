@@ -333,16 +333,18 @@
     if (App.drawSel) App.drawSel();
   };
 
-  App.apply = function () {
+  App.apply = function (opts) {
     if (App.editing) return;
+    var quiet = !!(opts && opts.quiet);
     var host = $('#cover');
     var out = CV.render(App.doc, host, { edit: true });
     [].forEach.call(out.root.querySelectorAll('.cv-text[contenteditable]'), function (e) { e.removeAttribute('contenteditable'); });
     App.map = out.map;
     App.root = out.root;
     bindStage(out.root);
-    App.fitZoom();
+    if (!quiet) App.fitZoom();
     drawSel();
+    if (quiet) return;
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc) && window.Panels && Panels.syncContent) Panels.syncContent();
     /* 画布页要跟着「skills ↔ 图层」切换重建，否则换了风格还显示上一套的区块 */
     if (window.Panels && Panels.syncCanvas) Panels.syncCanvas();
@@ -1121,7 +1123,8 @@
   var CV_DIAM = { 1: 0.151, 2: 0.157, 3: 0.163, 4: 0.163, 5: 0.133, 6: 0.124, 7: 0.112, 8: 0.106, 9: 0.115 };
 
   /* 圆阵：调整枚数（自动补/删图标 + 对应圆环），与 skills 版式的「图标数量」同一语义 */
-  App.clusterSetCount = function (n) {
+  App.clusterSetCount = function (n, opts) {
+    var quiet = !!(opts && opts.quiet);
     n = Math.max(1, Math.min(9, n | 0));
     var icons = App.doc.layers.filter(function (l) { return l.type === 'icon' && !l.hidden; });
     if (!icons.length) return;
@@ -1168,8 +1171,11 @@
     App.__cluster = null;
     /* 只增删，不擅自重排整簇：想整齐用「按枚数智能排布」或网格按钮 */
     try { App.clusterFit(); } catch (e) { }
-    App.apply(); App.commit();
-    if (window.Panels) Panels.syncInspector();
+    App.apply({ quiet: quiet });
+    if (!quiet) {
+      App.commit();
+      if (window.Panels) Panels.syncInspector();
+    }
   };
 
   App.clusterRemove = function (id, silent) {

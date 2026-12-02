@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T05:33:33.736Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T05:44:08.068Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3267,6 +3267,19 @@ CV.SK = {
         });
       }
     }
+    /* 用户自己加的额外文字块 */
+    (sk.extra || []).forEach(function (it) {
+      var SW2 = st.offsetWidth || 1080, SH2 = st.offsetHeight || 1080;
+      var d = document.createElement('div');
+      d.className = 'sk-extra-block';
+      d.setAttribute('data-sk', 'extra:' + it.id);
+      d.textContent = it.text || '';
+      d.style.cssText = 'position:absolute;left:' + Math.round(it.x * SW2) + 'px;top:' + Math.round(it.y * SH2) + 'px;' +
+        'width:' + Math.round((it.w || 0.5) * SW2) + 'px;font-size:' + Math.round((it.size || 0.03) * SW2) + 'px;' +
+        'font-weight:' + (it.weight || 700) + ';color:' + (it.color || '#111') + ';line-height:1.25;z-index:26;' +
+        'font-family:"MiSans Heavy","Noto Sans SC",sans-serif;';
+      st.appendChild(d);
+    });
     applyHides(st, sk.hide || {});
     applyOffsets(st, sk.off || {});
     applyScale(st, sk.scale || {});
@@ -3301,6 +3314,37 @@ CV.SK = {
   CV.applySkillHides = applyHides;
 
   /* 显示/隐藏一块（skills 版式的「删掉再放回来」） */
+  /* 额外文字块：这套版式自带的块之外，用户还能自己加（渲染在舞台上层，可拖可删） */
+  var EXTRA_PRESET = {
+    date: function () { return { text: CV.todayStr().replace(/-/g, '.'), size: 0.052, color: '#c0362c', weight: 900, x: 0.06, y: 0.86, w: 0.3 }; },
+    issue: function () { return { text: 'AI 日报 | 第 ' + (CV.resolveIssue ? CV.resolveIssue(window.App.doc.skill) : '') + ' 期', size: 0.034, color: '#1f2937', weight: 800, x: 0.06, y: 0.93, w: 0.5 }; },
+    note: function () { return { text: '备注：在这里写一行说明', size: 0.024, color: '#6b7280', weight: 500, x: 0.06, y: 0.965, w: 0.7 }; }
+  };
+  CV.skAddExtra = function (kind) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return;
+    var sk = App.doc.skill;
+    sk.extra = sk.extra || [];
+    if (sk.extra.length >= 8) { App.toast('最多再加 8 块', 'err'); return; }
+    var base = (EXTRA_PRESET[kind] || EXTRA_PRESET.note)();
+    sk.extra.push({
+      id: 'x' + Date.now().toString(36).slice(-5),
+      kind: kind, text: base.text, size: base.size, color: base.color, weight: base.weight,
+      x: Math.min(0.9, base.x + sk.extra.length * 0.02), y: Math.min(0.96, base.y + sk.extra.length * 0.02), w: base.w
+    });
+    App.apply();
+    App.commit();
+    if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
+    App.toast('已加一块：' + ({ date: '日期票据', issue: '期号行', note: '备注行' })[kind], 'ok');
+  };
+  CV.skRemoveExtra = function (id) {
+    var App = window.App;
+    if (!App || !App.doc.skill || !App.doc.skill.extra) return;
+    App.doc.skill.extra = App.doc.skill.extra.filter(function (e) { return e.id !== id; });
+    App.apply(); App.commit();
+    if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
+  };
+
   CV.skToggleBlock = function (key) {
     var App = window.App;
     if (!App || !App.doc.skill) return;
@@ -4214,15 +4258,23 @@ Promise.all([
     i.addEventListener('input', function () { oninput(parseFloat(i.value) || 0); });
     return i;
   }
-  function slider(value, min, max, step, oninput, fmt) {
+  function slider(value, min, max, step, oninput, fmt, oncommit) {
     var wrap = el('div', 'slider');
     var r = document.createElement('input');
     r.type = 'range'; r.min = min; r.max = max; r.step = step; r.value = value;
     var v = el('span', 'val', fmt ? fmt(value) : value);
+    var raf = 0, last = value;
+    /* 拖动中用 rAF 合并高频 input，松手才提交 → 滑杆跟手 */
     r.addEventListener('input', function () {
       var x = parseFloat(r.value);
+      last = x;
       v.textContent = fmt ? fmt(x) : x;
-      oninput(x);
+      if (!raf) raf = requestAnimationFrame(function () { raf = 0; oninput(last); });
+    });
+    r.addEventListener('change', function () {
+      if (raf) { cancelAnimationFrame(raf); raf = 0; }
+      oninput(last);
+      if (oncommit) oncommit(last);
     });
     wrap.appendChild(r); wrap.appendChild(v);
     return wrap;
@@ -4924,6 +4976,28 @@ Promise.all([
       g.appendChild(b);
     });
     p.appendChild(g);
+    /* 加一块：版式自带的块只能隐藏/放回，这里再给「自己加一块」 */
+    var g2 = el('div', 'elgroup');
+    g2.appendChild(el('div', 'elgroup-t', '＋ 再加一块（可拖动、可删）'));
+    [['date', '日期票据'], ['issue', '期号行'], ['note', '备注行']].forEach(function (o) {
+      var b = el('button', 'elitem');
+      b.type = 'button';
+      b.appendChild(el('b', null, '＋'));
+      b.appendChild(el('span', null, o[1]));
+      b.addEventListener('click', function () { CV.skAddExtra(o[0]); });
+      g2.appendChild(b);
+    });
+    (sk.extra || []).forEach(function (it) {
+      var row = el('div', 'extra-row');
+      var nm = el('span', 'extra-name', (it.text || '').slice(0, 12) || '(空)');
+      var del = el('button', 'btn sm', '删');
+      del.type = 'button';
+      del.addEventListener('click', function () { CV.skRemoveExtra(it.id); });
+      row.appendChild(nm);
+      row.appendChild(del);
+      g2.appendChild(row);
+    });
+    p.appendChild(g2);
     var pick = el('button', 'btn sm', '选中这些块去改字（双击画布上的块也行）');
     pick.type = 'button';
     pick.style.width = '100%';
@@ -5538,13 +5612,16 @@ Promise.all([
     var wrap = el('div', 'sk-count');
     var minus = el('button', 'btn sm', '−');
     minus.type = 'button';
-    minus.addEventListener('click', function () { App.clusterSetCount(n - 1); });
-    var sl = slider(n, 1, 9, 1, function (v) { App.clusterSetCount(v); }, function (v) { return v + ' 个'; });
+    minus.addEventListener('click', function () { App.clusterSetCount(n - 1, { quiet: true }); App.commit(); Panels.syncInspector(); });
+    var sl = slider(n, 1, 9, 1,
+      function (v) { App.clusterSetCount(v, { quiet: true }); },
+      function (v) { return v + ' 个'; },
+      function () { App.commit(); if (window.Panels) Panels.syncInspector(); });
     var inp = sl.querySelector('input'), val = sl.querySelector('.val');
     if (inp) inp.style.flex = '1';
     var plus = el('button', 'btn sm', '＋');
     plus.type = 'button';
-    plus.addEventListener('click', function () { App.clusterSetCount(n + 1); });
+    plus.addEventListener('click', function () { App.clusterSetCount(n + 1, { quiet: true }); App.commit(); Panels.syncInspector(); });
     wrap.appendChild(minus);
     if (inp) wrap.appendChild(inp);
     if (val) wrap.appendChild(val);
@@ -5919,8 +5996,11 @@ Promise.all([
     minus.title = '少一个';
     minus.addEventListener('click', function () { CV.skSetIconCount(effIconCount(sk) - 1); Panels.syncInspector(); });
     var sl = slider(effIconCount(sk), 1, 9, 1, function (v) {
-      CV.skSet('iconCount', v);
-    }, function (v) { return v + ' 个'; });
+      CV.skSet('iconCount', v, false);   /* 拖动中只更新数据，App.schedule 会按帧合并重排 */
+    }, function (v) { return v + ' 个'; }, function () {
+      App.commit();
+      Panels.syncInspector();
+    });
     var inp = sl.querySelector('input'), val = sl.querySelector('.val');
     if (inp) inp.style.flex = '1';
     var plus = el('button', 'btn sm', '＋');
@@ -6391,6 +6471,7 @@ Promise.all([
   /* ---------- Tab ---------- */
   /* 文字页是否与当前文档匹配（引擎 + 风格），不匹配就重建 */
   var textPaneSig = '';
+  function textDirty() { textPaneSig = ''; }
   function syncText() {
     var p = $('#paneText');
     if (!p) return;
@@ -6952,7 +7033,7 @@ Promise.all([
   window.Panels = {
     init: init, afterBoot: afterBoot,
     syncInspector: syncInspector, syncLayers: syncLayers, syncStyles: syncStyles, syncContent: syncContent,
-    syncHist: syncHist, showShot: showShot, syncCanvas: syncCanvas, syncText: syncText, commit: function () { if (App) App.commit(); },
+    syncHist: syncHist, showShot: showShot, syncCanvas: syncCanvas, syncText: syncText, textDirty: textDirty, commit: function () { if (App) App.commit(); },
     smartParse: smartParse
   };
 })();
@@ -7294,16 +7375,18 @@ Promise.all([
     if (App.drawSel) App.drawSel();
   };
 
-  App.apply = function () {
+  App.apply = function (opts) {
     if (App.editing) return;
+    var quiet = !!(opts && opts.quiet);
     var host = $('#cover');
     var out = CV.render(App.doc, host, { edit: true });
     [].forEach.call(out.root.querySelectorAll('.cv-text[contenteditable]'), function (e) { e.removeAttribute('contenteditable'); });
     App.map = out.map;
     App.root = out.root;
     bindStage(out.root);
-    App.fitZoom();
+    if (!quiet) App.fitZoom();
     drawSel();
+    if (quiet) return;
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc) && window.Panels && Panels.syncContent) Panels.syncContent();
     /* 画布页要跟着「skills ↔ 图层」切换重建，否则换了风格还显示上一套的区块 */
     if (window.Panels && Panels.syncCanvas) Panels.syncCanvas();
@@ -8082,7 +8165,8 @@ Promise.all([
   var CV_DIAM = { 1: 0.151, 2: 0.157, 3: 0.163, 4: 0.163, 5: 0.133, 6: 0.124, 7: 0.112, 8: 0.106, 9: 0.115 };
 
   /* 圆阵：调整枚数（自动补/删图标 + 对应圆环），与 skills 版式的「图标数量」同一语义 */
-  App.clusterSetCount = function (n) {
+  App.clusterSetCount = function (n, opts) {
+    var quiet = !!(opts && opts.quiet);
     n = Math.max(1, Math.min(9, n | 0));
     var icons = App.doc.layers.filter(function (l) { return l.type === 'icon' && !l.hidden; });
     if (!icons.length) return;
@@ -8129,8 +8213,11 @@ Promise.all([
     App.__cluster = null;
     /* 只增删，不擅自重排整簇：想整齐用「按枚数智能排布」或网格按钮 */
     try { App.clusterFit(); } catch (e) { }
-    App.apply(); App.commit();
-    if (window.Panels) Panels.syncInspector();
+    App.apply({ quiet: quiet });
+    if (!quiet) {
+      App.commit();
+      if (window.Panels) Panels.syncInspector();
+    }
   };
 
   App.clusterRemove = function (id, silent) {
