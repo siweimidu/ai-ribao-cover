@@ -29,6 +29,8 @@ body.sk-dragging, body.sk-dragging *{cursor:grabbing !important;user-select:none
 .sk-bgs{display:grid;grid-template-columns:repeat(5,1fr);gap:4px}
 .sk-bg{height:30px;border-radius:5px;border:1px solid var(--border);background-size:cover;background-position:center;cursor:pointer;padding:0}
 .sk-bg.on{outline:2px solid var(--accent,#2f6bff);outline-offset:1px}
+.sk-bg-blank{background:#efe9dc;position:relative;overflow:hidden}
+.sk-bg-blank:after{content:'';position:absolute;inset:0;background:linear-gradient(to top right,transparent calc(50% - 1px),rgba(20,16,10,.28) 50%,transparent calc(50% + 1px))}
 /* 图标槽位 */
 .sk-slots{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .sk-slot{width:34px;height:34px;border-radius:8px;border:1px solid var(--border);background:#fff center/62% no-repeat;cursor:pointer;padding:0;overflow:hidden}

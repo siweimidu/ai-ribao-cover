@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T12:09:33.639Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T12:19:40.282Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -4446,9 +4446,14 @@ function renderCover(data){
 
   const bg = document.createElement('div');
   bg.className = 'bg';
-  bg.style.backgroundImage = data.__bgData
-    ? `url("${data.__bgData}")`
-    : `url("${encodeURI('assets/backgrounds/' + data.bg + '.png')}")`;
+  /* bg='blank'：不铺底纹，只留画布纸色（press/duo 纸黄，swiss 纯白） */
+  if (data.bg === 'blank' || data.bg === 'none' || data.bg === '') {
+    stage.style.background = data.bgColor || (data.layout === 'swiss' ? '#ffffff' : '#efe9dc');
+  } else {
+    bg.style.backgroundImage = data.__bgData
+      ? `url("${data.__bgData}")`
+      : `url("${encodeURI('assets/backgrounds/' + data.bg + '.png')}")`;
+  }
   if (data.bgOpacity != null && data.bgOpacity !== '') {
     bg.style.opacity = String(Math.max(0, Math.min(1, Number(data.bgOpacity))));
   }
@@ -6523,6 +6528,16 @@ Promise.all([
     '14-neumorphism', '28-mono', '29-grid', '06-artnouveau', '18-material'];
   function bgSwatches(sk) {
     var wrap = el('div', 'sk-bgs');
+    /* 空白：不铺底纹，只留画布纸色 */
+    var blank = el('button', 'sk-bg sk-bg-blank' + ((sk.bg === 'blank' || !sk.bg) ? ' on' : ''));
+    blank.type = 'button';
+    blank.title = '空白（不铺底纹，只留纸色）';
+    blank.addEventListener('click', function () {
+      CV.skSet('bg', 'blank');
+      App.commit();
+      if (window.Panels) Panels.syncInspector();
+    });
+    wrap.appendChild(blank);
     BGS.forEach(function (name) {
       var b = el('button', 'sk-bg' + (sk.bg === name ? ' on' : ''));
       b.type = 'button';

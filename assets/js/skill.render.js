@@ -191,9 +191,14 @@ function renderCover(data){
 
   const bg = document.createElement('div');
   bg.className = 'bg';
-  bg.style.backgroundImage = data.__bgData
-    ? `url("${data.__bgData}")`
-    : `url("${encodeURI('assets/backgrounds/' + data.bg + '.png')}")`;
+  /* bg='blank'：不铺底纹，只留画布纸色（press/duo 纸黄，swiss 纯白） */
+  if (data.bg === 'blank' || data.bg === 'none' || data.bg === '') {
+    stage.style.background = data.bgColor || (data.layout === 'swiss' ? '#ffffff' : '#efe9dc');
+  } else {
+    bg.style.backgroundImage = data.__bgData
+      ? `url("${data.__bgData}")`
+      : `url("${encodeURI('assets/backgrounds/' + data.bg + '.png')}")`;
+  }
   if (data.bgOpacity != null && data.bgOpacity !== '') {
     bg.style.opacity = String(Math.max(0, Math.min(1, Number(data.bgOpacity))));
   }

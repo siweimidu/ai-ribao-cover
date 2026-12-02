@@ -1743,6 +1743,16 @@
     '14-neumorphism', '28-mono', '29-grid', '06-artnouveau', '18-material'];
   function bgSwatches(sk) {
     var wrap = el('div', 'sk-bgs');
+    /* 空白：不铺底纹，只留画布纸色 */
+    var blank = el('button', 'sk-bg sk-bg-blank' + ((sk.bg === 'blank' || !sk.bg) ? ' on' : ''));
+    blank.type = 'button';
+    blank.title = '空白（不铺底纹，只留纸色）';
+    blank.addEventListener('click', function () {
+      CV.skSet('bg', 'blank');
+      App.commit();
+      if (window.Panels) Panels.syncInspector();
+    });
+    wrap.appendChild(blank);
     BGS.forEach(function (name) {
       var b = el('button', 'sk-bg' + (sk.bg === name ? ' on' : ''));
       b.type = 'button';
