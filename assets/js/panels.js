@@ -2464,12 +2464,12 @@
         var inBase = document.createElement('input');
         inBase.className = 'input';
         inBase.placeholder = 'https://api.deepseek.com  或  http://127.0.0.1:8787/v1（Magpie）';
-        inBase.value = saved.baseURL || '';
+        inBase.value = saved.baseURL || 'http://127.0.0.1:3425/v1';   /* Magpie 默认地址 */
         var inKey = document.createElement('input');
         inKey.className = 'input';
         inKey.type = 'password';
         inKey.placeholder = 'sk-…（只存本机浏览器）';
-        inKey.value = saved.apiKey || '';
+        inKey.value = saved.apiKey || 'magpie';                        /* Magpie 默认密钥 */
         var inModel = document.createElement('input');
         inModel.className = 'input';
         inModel.placeholder = 'deepseek-chat / gpt-4o-mini / 你的网关模型名';
@@ -2486,9 +2486,10 @@
         var bMag = el('button', 'btn sm', '用 Magpie 本地网关');
         bMag.type = 'button';
         bMag.addEventListener('click', function () {
-          if (!inBase.value) inBase.value = 'http://127.0.0.1:8787/v1';
+          inBase.value = 'http://127.0.0.1:3425/v1';
+          inKey.value = 'magpie';
           saveConf();
-          App.toast('已填 Magpie 地址，端口按你本机 Magpie 实际监听改一下', 'ok');
+          App.toast('已填入 Magpie 地址与密钥', 'ok');
         });
         var bPing = el('button', 'btn sm', '测试连接');
         bPing.type = 'button';
@@ -2503,12 +2504,13 @@
             App.toast(j.ok ? '连接正常：' + j.baseURL : ('连接失败：' + j.error), j.ok ? 'ok' : 'err');
           }).catch(function (e) { bPing.disabled = false; bPing.textContent = '测试连接'; App.toast('网络错误：' + e.message, 'err'); });
         });
+        connRow.style.cssText = 'display:flex;gap:8px;justify-content:flex-end;flex-wrap:nowrap';
         connRow.appendChild(bMag);
         connRow.appendChild(bPing);
         holder.appendChild(rowField('模型地址 Base URL', inBase, 'OpenAI 兼容接口，末尾不要带 /chat/completions'));
         holder.appendChild(rowField('API 密钥', inKey, '只保存在本机浏览器；不填则用 studio.ai.json'));
         holder.appendChild(rowField('模型名', inModel, '网关里可用的模型 id'));
-        holder.appendChild(rowField('连接', connRow, 'Magpie 是本地网关，端口以你实际监听为准'));
+        holder.appendChild(rowField('连接', connRow, ''));
         var st2 = el('select', 'input');
         var op0 = document.createElement('option'); op0.value = ''; op0.textContent = '（让模型决定）';
         st2.appendChild(op0);
