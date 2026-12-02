@@ -302,6 +302,35 @@
     st.style.transform = (k === 1 && !ox && !oy) ? '' :
       'translate(' + ox + 'px,' + oy + 'px) scale(' + k + ')';
     tagKeys(st);
+    /* 非圆阵版式（报纸头版）也能挂多枚图标：拖进来的图标排在主视觉下方一排小徽章 */
+    if (sk.layout !== 'swiss' && (sk.icons || []).length) {
+      var hero = st.querySelector('.hero-icon');
+      if (hero) {
+        /* 只用 stage 自身的布局尺寸算位置：不受画布缩放/变换影响 */
+        var SW = st.offsetWidth || 1080, SH = st.offsetHeight || 1080;
+        var d = Math.max(34, Math.round(SW * 0.052));
+        var gap = Math.round(d * 0.26);
+        var list = sk.icons.slice(0, 6);
+        var total = list.length * d + (list.length - 1) * gap;
+        var x0 = (SW - total) / 2;
+        var y0 = Math.round(SH - d - SH * 0.035);   /* 贴底留 3.5% 白边 */
+        list.forEach(function (path, i) {
+          var cell = document.createElement('div');
+          cell.className = 'sk-extra-badge';
+          cell.setAttribute('data-sk', 'extra' + i);
+          cell.style.cssText = 'position:absolute;border-radius:50%;background:#fff;box-shadow:0 2px 10px rgba(0,0,0,.16);' +
+            'display:flex;align-items:center;justify-content:center;' +
+            'left:' + Math.round(x0 + i * (d + gap)) + 'px;top:' + Math.round(y0) + 'px;' +
+            'width:' + d + 'px;height:' + d + 'px;';
+          var img = document.createElement('img');
+          img.src = CV.iconSrc(path);
+          img.alt = '';
+          img.style.cssText = 'width:62%;height:62%;object-fit:contain;pointer-events:none';
+          cell.appendChild(img);
+          st.appendChild(cell);
+        });
+      }
+    }
     applyHides(st, sk.hide || {});
     applyOffsets(st, sk.off || {});
     applyScale(st, sk.scale || {});
@@ -631,6 +660,13 @@
       sk.iconCount = '';
       App.apply(); App.commit();
       return '圆阵新加一枚';
+    }
+    /* 报纸头版等非圆阵版式：落在主视觉以外就加一枚小徽章（最多 6 枚） */
+    {
+      sk.icons = (sk.icons || []).filter(Boolean).concat([path]).slice(0, 6);
+      sk.iconCount = '';
+      App.apply(); App.commit();
+      return '主视觉下方加一枚';
     }
     sk.icon = path; sk.heroIcon = '';
     App.apply(); App.commit();
