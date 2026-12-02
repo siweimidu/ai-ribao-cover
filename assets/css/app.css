@@ -621,3 +621,10 @@ label.seclabel .hint{float:right;font-family:var(--font-mono);font-size:10.5px;f
 }
 .modal .modal-f .btn { height: 40px; }
 .modal .modal-f .btn.primary { min-width: 116px; }
+
+/* 弹窗底栏：与内容同一条右边界，按钮不再探出圆角 */
+.modal .modal-f {
+  box-sizing: border-box; width: 100%;
+  padding: 14px 32px 18px; justify-content: flex-end;
+}
+.modal .modal-b { box-sizing: border-box; padding-left: 32px; padding-right: 32px; }
