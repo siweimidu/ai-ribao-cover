@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T05:28:39.842Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T05:33:33.736Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -4939,6 +4939,7 @@ Promise.all([
     var p = $('#paneText');
     if (!p) return;
     p.innerHTML = '';
+    textPaneSig = ((CV.isSkillDoc && CV.isSkillDoc(App.doc)) ? 'skill:' + (App.doc.skill && App.doc.skill.layout) : 'layer:' + (App.doc && App.doc.style));
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) { buildSkillTextPane(p); return; }
     ELEMENTS.forEach(function (grp) {
       var g = el('div', 'elgroup');
@@ -6388,6 +6389,18 @@ Promise.all([
   }
 
   /* ---------- Tab ---------- */
+  /* 文字页是否与当前文档匹配（引擎 + 风格），不匹配就重建 */
+  var textPaneSig = '';
+  function syncText() {
+    var p = $('#paneText');
+    if (!p) return;
+    if (!window.App || !App.doc) { textPaneSig = ''; buildTextPane(); return; }
+    var sig = ((CV.isSkillDoc && CV.isSkillDoc(App.doc)) ? 'skill:' + (App.doc.skill && App.doc.skill.layout) : 'layer:' + (App.doc && App.doc.style));
+    if (sig === textPaneSig) return;
+    textPaneSig = sig;
+    buildTextPane();
+  }
+
   function switchTab(name, right) {
     var scope = right ? '.panel.right' : '.panel.left';
     $$(scope + ' .tab').forEach(function (t) { t.classList.toggle('on', t.dataset.tab === name); });
@@ -6939,7 +6952,7 @@ Promise.all([
   window.Panels = {
     init: init, afterBoot: afterBoot,
     syncInspector: syncInspector, syncLayers: syncLayers, syncStyles: syncStyles, syncContent: syncContent,
-    syncHist: syncHist, showShot: showShot, syncCanvas: syncCanvas, commit: function () { if (App) App.commit(); },
+    syncHist: syncHist, showShot: showShot, syncCanvas: syncCanvas, syncText: syncText, commit: function () { if (App) App.commit(); },
     smartParse: smartParse
   };
 })();
@@ -7294,6 +7307,8 @@ Promise.all([
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc) && window.Panels && Panels.syncContent) Panels.syncContent();
     /* 画布页要跟着「skills ↔ 图层」切换重建，否则换了风格还显示上一套的区块 */
     if (window.Panels && Panels.syncCanvas) Panels.syncCanvas();
+    /* 文字页同样要跟着风格/引擎重建（skills 版式列块，图层风格列元素库） */
+    if (window.Panels && Panels.syncText) Panels.syncText();
     if (App.syncBrand) requestAnimationFrame(function () { App.syncBrand(); });
     (function () {
       var bs = document.getElementById('brandSub');

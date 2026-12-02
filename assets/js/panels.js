@@ -767,6 +767,7 @@
     var p = $('#paneText');
     if (!p) return;
     p.innerHTML = '';
+    textPaneSig = ((CV.isSkillDoc && CV.isSkillDoc(App.doc)) ? 'skill:' + (App.doc.skill && App.doc.skill.layout) : 'layer:' + (App.doc && App.doc.style));
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) { buildSkillTextPane(p); return; }
     ELEMENTS.forEach(function (grp) {
       var g = el('div', 'elgroup');
@@ -2216,6 +2217,18 @@
   }
 
   /* ---------- Tab ---------- */
+  /* 文字页是否与当前文档匹配（引擎 + 风格），不匹配就重建 */
+  var textPaneSig = '';
+  function syncText() {
+    var p = $('#paneText');
+    if (!p) return;
+    if (!window.App || !App.doc) { textPaneSig = ''; buildTextPane(); return; }
+    var sig = ((CV.isSkillDoc && CV.isSkillDoc(App.doc)) ? 'skill:' + (App.doc.skill && App.doc.skill.layout) : 'layer:' + (App.doc && App.doc.style));
+    if (sig === textPaneSig) return;
+    textPaneSig = sig;
+    buildTextPane();
+  }
+
   function switchTab(name, right) {
     var scope = right ? '.panel.right' : '.panel.left';
     $$(scope + ' .tab').forEach(function (t) { t.classList.toggle('on', t.dataset.tab === name); });
@@ -2767,7 +2780,7 @@
   window.Panels = {
     init: init, afterBoot: afterBoot,
     syncInspector: syncInspector, syncLayers: syncLayers, syncStyles: syncStyles, syncContent: syncContent,
-    syncHist: syncHist, showShot: showShot, syncCanvas: syncCanvas, commit: function () { if (App) App.commit(); },
+    syncHist: syncHist, showShot: showShot, syncCanvas: syncCanvas, syncText: syncText, commit: function () { if (App) App.commit(); },
     smartParse: smartParse
   };
 })();

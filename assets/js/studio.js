@@ -346,6 +346,8 @@
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc) && window.Panels && Panels.syncContent) Panels.syncContent();
     /* 画布页要跟着「skills ↔ 图层」切换重建，否则换了风格还显示上一套的区块 */
     if (window.Panels && Panels.syncCanvas) Panels.syncCanvas();
+    /* 文字页同样要跟着风格/引擎重建（skills 版式列块，图层风格列元素库） */
+    if (window.Panels && Panels.syncText) Panels.syncText();
     if (App.syncBrand) requestAnimationFrame(function () { App.syncBrand(); });
     (function () {
       var bs = document.getElementById('brandSub');
