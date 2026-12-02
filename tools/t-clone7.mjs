@@ -1,0 +1,22 @@
+import path from 'node:path';
+import { launch } from 'file:///C:/Users/35238/.agents/skills/ai-daily-video/scripts/chrome.mjs';
+const b = await launch(); const p = await b.newPage();
+await p.setViewport({ width: 1600, height: 1000 });
+await p.evaluateOnNewDocument(() => { try { localStorage.clear(); } catch (e) {} });
+await p.goto('http://127.0.0.1:7791/index.html', { waitUntil: 'domcontentloaded' });
+await p.waitForFunction('!!(window.CV && window.App && App.doc)');
+await new Promise(r => setTimeout(r, 1500));
+const res = await p.evaluate(async () => {
+  App.recompose({ style: 'press', layout: 'press', ratio: '169' });
+  await new Promise(r => setTimeout(r, 900));
+  CV.skAddClone('date');
+  await new Promise(r => setTimeout(r, 700));
+  const src = document.querySelector('[data-sk="date"]');
+  const cl = document.querySelector('.sk-clone-box > *');
+  const a = src ? getComputedStyle(src) : null, c = cl ? getComputedStyle(cl) : null;
+  return { srcBg: a && a.backgroundColor, cloneBg: c && c.backgroundColor, srcBorder: a && a.borderTopWidth, cloneBorder: c && c.borderTopWidth };
+});
+console.log(JSON.stringify(res));
+const el = await p.$('#cover .cv');
+await el.screenshot({ path: path.resolve('out', 'qa', 'clone-ticket2.png') });
+await b.close(); process.exit(0);

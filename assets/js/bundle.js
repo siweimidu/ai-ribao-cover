@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T06:35:56.157Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T06:44:23.550Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3347,7 +3347,18 @@ CV.SK = {
         }
       } else {
         cp = src.cloneNode(true);
-        if (cp.style) { cp.style.position = 'absolute'; cp.style.left = '0'; cp.style.top = '0'; }
+        /* 关键：把原元素的「真实计算样式」烘进克隆体。
+           原来只搬 DOM，依赖祖先选择器才生效的底色/边框（比如日期票据的米白底）会丢，
+           导致克隆体透明、能透出报纸纹理——看起来就和原件不一样了。 */
+        var cs = getComputedStyle(src);
+        var SNAP = ['background', 'backgroundColor', 'backgroundImage', 'backgroundSize', 'backgroundPosition',
+          'border', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft', 'borderColor', 'borderWidth', 'borderStyle',
+          'borderRadius', 'boxShadow', 'padding', 'color', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing',
+          'lineHeight', 'textShadow', 'textAlign', 'opacity'];
+        var paint = {};
+        SNAP.forEach(function (k) { var v = cs[k]; if (v) paint[k] = v; });
+        cp.style.cssText = 'position:absolute;left:0;top:0;';
+        Object.keys(paint).forEach(function (k) { try { cp.style[k] = paint[k]; } catch (e) { } });
         if (cp.querySelectorAll) {
           [].forEach.call(cp.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
         }
