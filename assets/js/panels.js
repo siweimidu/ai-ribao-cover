@@ -763,7 +763,7 @@
     /* 加一块：版式自带的块只能隐藏/放回，这里再给「自己加一块」 */
     var g2 = el('div', 'elgroup');
     g2.appendChild(el('div', 'elgroup-t', '＋ 再加一块（可拖动、可删）'));
-    [['date', '日期票据'], ['issue', '期号行'], ['note', '备注行']].forEach(function (o) {
+    [['datebox', '日期票据（带框，同版式款）'], ['issue', '期号行（文字）'], ['note', '备注行（文字）']].forEach(function (o) {
       var b = el('button', 'elitem');
       b.type = 'button';
       b.appendChild(el('b', null, '＋'));
@@ -773,7 +773,7 @@
     });
     (sk.extra || []).forEach(function (it) {
       var row = el('div', 'extra-row');
-      var nm = el('span', 'extra-name', (it.text || '').slice(0, 12) || '(空)');
+      var nm = el('span', 'extra-name', (it.kind === 'datebox' ? '票据框 · ' : '') + ((it.text || '').replace(/\n/g, ' ').slice(0, 12) || '(空)'));
       var del = el('button', 'btn sm', '删');
       del.type = 'button';
       del.addEventListener('click', function () { CV.skRemoveExtra(it.id); });

@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T05:54:50.958Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T06:19:50.759Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3244,8 +3244,8 @@ CV.SK = {
     st.style.transform = (k === 1 && !ox && !oy) ? '' :
       'translate(' + ox + 'px,' + oy + 'px) scale(' + k + ')';
     tagKeys(st);
-    /* 非圆阵版式（报纸头版）也能挂多枚图标：拖进来的图标排在主视觉下方一排小徽章 */
-    if (sk.layout !== 'swiss' && (sk.icons || []).length) {
+    /* 只有圆阵版式才挂多图标；其它版式保持单主视觉（不做额外徽章行） */
+    if (false) {
       var hero = st.querySelector('.hero-icon');
       if (hero) {
         /* 只用 stage 自身的布局尺寸算位置：不受画布缩放/变换影响 */
@@ -3273,9 +3273,30 @@ CV.SK = {
         });
       }
     }
-    /* 用户自己加的额外文字块 */
+    /* 用户自己加的块：datebox = 和版式同款的票据框；其余是文字行 */
     (sk.extra || []).forEach(function (it) {
       var SW2 = st.offsetWidth || 1080, SH2 = st.offsetHeight || 1080;
+      if (it.kind === 'datebox') {
+        var w = Math.round((it.w || 0.30) * SW2);
+        var hh = Math.round(w * 0.617);
+        var box = document.createElement('div');
+        box.className = 'sk-extra-block sk-extra-ticket';
+        box.setAttribute('data-sk', 'extra:' + it.id);
+        box.style.cssText = 'position:absolute;left:' + Math.round(it.x * SW2) + 'px;top:' + Math.round(it.y * SH2) + 'px;' +
+          'width:' + w + 'px;height:' + hh + 'px;box-sizing:border-box;border:4px solid #e8612a;border-radius:4px;' +
+          'transform:rotate(-2deg);display:flex;align-items:center;justify-content:center;z-index:27;cursor:move;';
+        var inner = document.createElement('div');
+        inner.style.cssText = 'position:absolute;inset:8px;border:2px solid rgba(232,97,42,.55);border-radius:2px;';
+        var dt = document.createElement('div');
+        dt.textContent = it.text || '';
+        dt.style.cssText = 'font-family:"MiSans Heavy","Microsoft YaHei",sans-serif;font-weight:900;' +
+          'font-size:' + Math.round(hh * 0.26) + 'px;line-height:1.06;letter-spacing:-.01em;color:#e8612a;' +
+          'text-align:center;white-space:pre-line;padding:0 6px;';
+        box.appendChild(inner);
+        box.appendChild(dt);
+        st.appendChild(box);
+        return;
+      }
       var d = document.createElement('div');
       d.className = 'sk-extra-block';
       d.setAttribute('data-sk', 'extra:' + it.id);
@@ -3322,6 +3343,10 @@ CV.SK = {
   /* 显示/隐藏一块（skills 版式的「删掉再放回来」） */
   /* 额外文字块：这套版式自带的块之外，用户还能自己加（渲染在舞台上层，可拖可删） */
   var EXTRA_PRESET = {
+    datebox: function () {
+      var t = CV.todayStr().split('-');
+      return { kind: 'datebox', text: t[0] + '\n' + t[1] + '-' + t[2], x: 0.04, y: 0.82, w: 0.30 };
+    },
     date: function () { return { text: CV.todayStr().replace(/-/g, '.'), size: 0.052, color: '#c0362c', weight: 900, x: 0.06, y: 0.86, w: 0.3 }; },
     issue: function () { return { text: 'AI 日报 | 第 ' + (CV.resolveIssue ? CV.resolveIssue(window.App.doc.skill) : '') + ' 期', size: 0.034, color: '#1f2937', weight: 800, x: 0.06, y: 0.93, w: 0.5 }; },
     note: function () { return { text: '备注：在这里写一行说明', size: 0.024, color: '#6b7280', weight: 500, x: 0.06, y: 0.965, w: 0.7 }; }
@@ -3336,12 +3361,12 @@ CV.SK = {
     sk.extra.push({
       id: 'x' + Date.now().toString(36).slice(-5),
       kind: kind, text: base.text, size: base.size, color: base.color, weight: base.weight,
-      x: Math.min(0.9, base.x + sk.extra.length * 0.02), y: Math.min(0.96, base.y + sk.extra.length * 0.02), w: base.w
+      x: Math.min(0.9, base.x + sk.extra.length * 0.02), y: Math.min(0.9, base.y + (base.kind === 'datebox' ? 0 : sk.extra.length * 0.02)), w: base.w
     });
     App.apply();
     App.commit();
     if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
-    App.toast('已加一块：' + ({ date: '日期票据', issue: '期号行', note: '备注行' })[kind], 'ok');
+    App.toast('已加一块：' + ({ datebox: '日期票据（带框）', date: '文字日期', issue: '期号行', note: '备注行' })[kind], 'ok');
   };
   CV.skRemoveExtra = function (id) {
     var App = window.App;
@@ -3647,12 +3672,10 @@ CV.SK = {
       App.apply(); App.commit();
       return '圆阵新加一枚';
     }
-    /* 报纸头版等非圆阵版式：落在主视觉以外就加一枚小徽章（最多 6 枚） */
+    /* 报纸头版等非圆阵版式只保留一个主视觉图标 */
     {
-      sk.icons = (sk.icons || []).filter(Boolean).concat([path]).slice(0, 6);
-      sk.iconCount = '';
-      App.apply(); App.commit();
-      return '主视觉下方加一枚';
+      App.toast('这套版式只有主视觉图标；要多图标请切「极简圆阵」', '');
+      return '';
     }
     sk.icon = path; sk.heroIcon = '';
     App.apply(); App.commit();
@@ -4985,7 +5008,7 @@ Promise.all([
     /* 加一块：版式自带的块只能隐藏/放回，这里再给「自己加一块」 */
     var g2 = el('div', 'elgroup');
     g2.appendChild(el('div', 'elgroup-t', '＋ 再加一块（可拖动、可删）'));
-    [['date', '日期票据'], ['issue', '期号行'], ['note', '备注行']].forEach(function (o) {
+    [['datebox', '日期票据（带框，同版式款）'], ['issue', '期号行（文字）'], ['note', '备注行（文字）']].forEach(function (o) {
       var b = el('button', 'elitem');
       b.type = 'button';
       b.appendChild(el('b', null, '＋'));
@@ -4995,7 +5018,7 @@ Promise.all([
     });
     (sk.extra || []).forEach(function (it) {
       var row = el('div', 'extra-row');
-      var nm = el('span', 'extra-name', (it.text || '').slice(0, 12) || '(空)');
+      var nm = el('span', 'extra-name', (it.kind === 'datebox' ? '票据框 · ' : '') + ((it.text || '').replace(/\n/g, ' ').slice(0, 12) || '(空)'));
       var del = el('button', 'btn sm', '删');
       del.type = 'button';
       del.addEventListener('click', function () { CV.skRemoveExtra(it.id); });
