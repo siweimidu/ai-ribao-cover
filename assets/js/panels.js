@@ -210,7 +210,7 @@
     exp.title = '导出成 scripts/render.mjs 能直接吃的格式';
     exp.addEventListener('click', function () { App.exportSkillsJson(true); });
     bar.appendChild(exp);
-    p.appendChild(rowField('skills 数据', bar, 'review-*.json 可直接吃'));
+    p.appendChild(rowField('skills 数据', bar, '支持直接载入 review 数据集 JSON'));
     p.appendChild(el('div', 'skillitems'));
   }
 
@@ -223,7 +223,7 @@
     host.innerHTML = '';
     var items = App.skillItems;
     if (!items || !items.length) {
-      host.appendChild(el('div', 'note', '当前是单张。点「载入 skills 数据集」可以一次吃 review-11.json 的 10 条。'));
+      host.appendChild(el('div', 'note', '当前是单张封面。点「载入 skills 数据集」可一次导入 review-11.json 里的 10 条选题。'));
       return;
     }
     var sel = document.createElement('select');
@@ -231,12 +231,15 @@
     items.forEach(function (it, i) {
       var o = document.createElement('option');
       o.value = String(i);
-      o.textContent = (i + 1) + '/' + items.length + ' · ' + (it.id || '') + ' · ' + ((it.titleLines || []).join(' / ') || '');
+      /* 只显示中文可读信息：序号 + 选题名（标题拼起来），不再露出 swiss-25-qoder 这种英文 id */
+      var stName = (CV.styleById && it.style && CV.styleById(it.style) ? CV.styleById(it.style).name : '') || '';
+      var ttl = (it.titleLines || []).join(' ');
+      o.textContent = '第 ' + (i + 1) + ' 条 · ' + (ttl || it.id || '') + (stName ? '（' + stName + '）' : '');
       sel.appendChild(o);
     });
     sel.value = String(App.skillItemIndex || 0);
     sel.addEventListener('change', function () { App.loadSkillItem(parseInt(sel.value, 10)); });
-    host.appendChild(rowField('skills 条目', sel, '切换即重排'));
+    host.appendChild(rowField('选题条目', sel, '切换即按该条重排'));
   }
 
   var SK_ROLE = { title: 'title', kicker: 'kicker', date: 'date', series: 'brand' };

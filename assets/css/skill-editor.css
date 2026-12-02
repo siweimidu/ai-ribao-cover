@@ -38,3 +38,7 @@ body.sk-dragging, body.sk-dragging *{cursor:grabbing !important;user-select:none
 /* 专注画布：格栅列宽也要收（.app 用的是 grid 三列固定宽） */
 body.focus-canvas .app{grid-template-columns:0 1fr 0}
 body.focus-canvas .panel{display:none}
+
+/* 底纹只留一层极淡的纸感，不让贴图里的装饰文字透出来抢内容（用户反馈像乱码） */
+.cv-skill .bg { opacity: .06 !important; filter: saturate(.85); }
+.cv-skill .veil { opacity: .9 !important; }
