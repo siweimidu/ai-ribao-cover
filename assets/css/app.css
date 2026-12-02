@@ -628,3 +628,24 @@ label.seclabel .hint{float:right;font-family:var(--font-mono);font-size:10.5px;f
   padding: 14px 32px 18px; justify-content: flex-end;
 }
 .modal .modal-b { box-sizing: border-box; padding-left: 32px; padding-right: 32px; }
+
+/* 弹窗底栏两个按钮：强制同一高度、同一基线、垂直居中 */
+.modal .modal-f { align-items: center; }
+.modal .modal-f .btn,
+.modal .modal-f .btn.primary {
+  height: 42px; min-height: 42px; line-height: 1;
+  padding: 0 20px; box-sizing: border-box;
+  display: inline-flex; align-items: center; justify-content: center;
+  font-size: 13.5px; transform: none; margin: 0;
+}
+.modal .modal-f .btn.primary { min-width: 116px; }
+
+/* 终极：弹窗里所有按钮统一 42px 高、内容垂直居中，不可能再错位 */
+.modal .modal-f { align-items: center !important; }
+.modal .modal-f .btn, .modal .modal-f button {
+  height: 42px !important; min-height: 42px !important; max-height: 42px !important;
+  line-height: 1 !important; padding: 0 20px !important; margin: 0 !important;
+  box-sizing: border-box !important; display: inline-flex !important;
+  align-items: center !important; justify-content: center !important;
+  font-size: 13.5px !important; transform: none !important;
+}
