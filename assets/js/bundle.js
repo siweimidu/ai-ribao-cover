@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T08:40:58.409Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T08:44:18.981Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3282,7 +3282,8 @@ CV.SK = {
         var box = document.createElement('div');
         box.className = 'sk-extra-block sk-extra-ticket';
         box.setAttribute('data-sk', 'extra:' + it.id);
-        box.style.cssText = 'position:absolute;left:' + Math.round(it.x * SW2) + 'px;top:' + Math.round(it.y * SH2) + 'px;' +
+        var offD = ((sk.off || {})['extra:' + it.id] || { x: 0, y: 0 });
+        box.style.cssText = 'position:absolute;left:' + Math.round((SW2 - w) / 2 + offD.x) + 'px;top:' + Math.round((SH2 - hh) / 2 + offD.y) + 'px;' +
           'width:' + w + 'px;height:' + hh + 'px;box-sizing:border-box;border:4px solid #e8612a;border-radius:4px;' +
           'transform:rotate(-2deg);display:flex;align-items:center;justify-content:center;z-index:27;cursor:move;';
         var inner = document.createElement('div');
@@ -3301,7 +3302,10 @@ CV.SK = {
       d.className = 'sk-extra-block';
       d.setAttribute('data-sk', 'extra:' + it.id);
       d.textContent = it.text || '';
-      d.style.cssText = 'position:absolute;left:' + Math.round(it.x * SW2) + 'px;top:' + Math.round(it.y * SH2) + 'px;' +
+      var offT = ((sk.off || {})['extra:' + it.id] || { x: 0, y: 0 });
+      var tw2 = Math.round((it.w || 0.5) * SW2);
+      var th2 = Math.round((it.size || 0.03) * SW2 * 1.3);
+      d.style.cssText = 'position:absolute;left:' + Math.round((SW2 - tw2) / 2 + offT.x) + 'px;top:' + Math.round((SH2 - th2) / 2 + offT.y) + 'px;' +
         'width:' + Math.round((it.w || 0.5) * SW2) + 'px;font-size:' + Math.round((it.size || 0.03) * SW2) + 'px;' +
         'font-weight:' + (it.weight || 700) + ';color:' + (it.color || '#111') + ';line-height:1.25;z-index:26;' +
         'font-family:"MiSans Heavy","Noto Sans SC",sans-serif;';
@@ -3359,8 +3363,9 @@ CV.SK = {
       var lw = rr.width / kk2, lh = rr.height / kk2;
       box.style.cssText = 'position:absolute;z-index:24;cursor:move;overflow:visible;' +
         /* 逐个往下错开「自身高度 + 12px」，加多个不会叠成一坨 */
-        'left:' + Math.round(lx + SWc * 0.02 + i * 16 + off.x) + 'px;' +
-        'top:' + Math.round(ly + (lh + 12) * (i + 1) + off.y) + 'px;' +
+        /* 新增的元素默认落在画布正中；加多个时按 18px 阶梯错开，拖动后以位移为准 */
+        'left:' + Math.round((SWc - lw) / 2 + i * 18 + off.x) + 'px;' +
+        'top:' + Math.round((SHc - lh) / 2 + i * 18 + off.y) + 'px;' +
         'width:' + Math.round(lw) + 'px;height:' + Math.round(lh) + 'px;';
       var cp;
       if (src.tagName.toLowerCase() === 'svg') {
