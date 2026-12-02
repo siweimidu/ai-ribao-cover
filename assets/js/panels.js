@@ -2062,6 +2062,18 @@
       r.appendChild(el('span', 'ty', '◼'));
       r.appendChild(el('span', 'tx', sk2[key] || key));
       var off = (sk.off || {})[key];
+      var hidden = !!(sk.hide && sk.hide[key]);
+      if (hidden) { r.style.opacity = '.55'; r.querySelector('.tx').style.textDecoration = 'line-through'; }
+      /* 眼睛：显示 / 隐藏这块 */
+      var eye = el('span', 'eye', hidden ? '⊘' : '◉');
+      eye.style.cursor = 'pointer';
+      eye.style.opacity = hidden ? '.55' : '1';
+      eye.title = hidden ? '已隐藏 —— 点这里放回画布' : '点这里隐藏这块';
+      eye.addEventListener('click', function (e) {
+        e.stopPropagation();
+        CV.skToggleBlock(key);
+      });
+      r.appendChild(eye);
       var dot = el('span', 'eye', off ? '⟲' : '·');
       dot.style.cursor = off ? 'pointer' : 'default';
       dot.title = off ? '已手动位移 ' + off.x + ',' + off.y + ' —— 点这里复位' : '未位移';
