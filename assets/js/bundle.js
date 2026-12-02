@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T06:44:23.550Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T06:52:22.275Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3312,6 +3312,35 @@ CV.SK = {
     applyScale(st, sk.scale || {});
     host.appendChild(root);
   /* 用户「再加一个」的元素：克隆原元素 → 外观完全一致（必须在挂载之后跑，否则量到 0 尺寸） */
+  /* 读出元素里「真正显示的那段文字」 */
+  CV.nodeText = function (node) {
+    if (!node) return '';
+    var svgText = node.querySelector && node.querySelector('text');
+    if (svgText) return (svgText.textContent || '').trim();
+    var best = null, len = 0;
+    [].forEach.call(node.querySelectorAll ? node.querySelectorAll('*') : [], function (n) {
+      if (n.children && n.children.length) return;
+      var t = ((n.innerText || n.textContent || '') + '').replace(/[ \t]+/g, ' ').trim();
+      if (t.length > len) { len = t.length; best = t; }
+    });
+    return best || ((node.innerText || node.textContent || '') + '').replace(/[ \t]+/g, ' ').trim();
+  };
+
+  /* 把文字写进克隆体：SVG 改 <text>，div 改「文字最多的叶子节点」（保留票据的内外框） */
+  function setNodeText(node, t) {
+    if (!node || t == null) return;
+    var svgText = node.querySelector && node.querySelector('text');
+    if (svgText) { svgText.textContent = t; return; }
+    var best = null, len = 0;
+    [].forEach.call(node.querySelectorAll ? node.querySelectorAll('*') : [], function (n) {
+      if (n.children && n.children.length) return;
+      var l = (n.textContent || '').trim().length;
+      if (l > len) { len = l; best = n; }
+    });
+    if (best) best.textContent = t;
+    else node.textContent = t;
+  }
+
   function materializeClones(st, sk) {
 
     (sk.clones || []).forEach(function (c, i) {
@@ -3364,6 +3393,7 @@ CV.SK = {
         }
       }
       cp.removeAttribute && cp.removeAttribute('data-sk');
+      if (c.text != null) setNodeText(cp, c.text);
       box.appendChild(cp);
       st.appendChild(box);
     });
@@ -3895,9 +3925,59 @@ CV.SK = {
     if (App) App.editing = false;
   }
 
+  /* 找到「克隆 / 额外块」的记录（这两种没有版式字段，字存在记录里） */
+  function extraRec(key) {
+    var App = window.App;
+    if (!App || !App.doc.skill) return null;
+    var sk = App.doc.skill;
+    var m = /^(clone|extra):(.+)$/.exec(String(key || ''));
+    if (!m) return null;
+    var arr = m[1] === 'clone' ? (sk.clones || []) : (sk.extra || []);
+    var rec = arr.filter(function (x) { return x.id === m[2]; })[0];
+    return rec ? { kind: m[1], rec: rec } : null;
+  }
+
   CV.skEdit = function (key) {
     var field = FIELD_OF[key];
     var App = window.App;
+    var hit = null;
+    if (!field && App) hit = extraRec(key);
+    if (hit) {
+      /* 克隆/额外块直接编辑它自己的文字 */
+      var elx = CV.skillEl(key);
+      var bx = elx ? CV.skillRect(elx) : null;
+      if (!bx) return;
+      closeEditor();
+      var rootx = document.querySelector('.cv-skill-root');
+      var rrx = rootx.getBoundingClientRect();
+      var sxx = rrx.width / rootx.offsetWidth;
+      var tax = document.createElement('textarea');
+      tax.dataset.skEdit = key;
+      tax.value = String(hit.rec.text != null && hit.rec.text !== '' ? hit.rec.text : CV.nodeText(elx));
+      tax.style.cssText = 'position:fixed;z-index:9999;left:' + (rrx.left + bx.x * sxx) + 'px;top:' + (rrx.top + bx.y * sxx) +
+        'px;width:' + Math.max(160, bx.w * sxx) + 'px;min-height:34px;font:600 14px/1.5 system-ui,sans-serif;' +
+        'padding:6px 8px;border:2px solid #2f6bff;border-radius:6px;background:#fff;color:#101114;' +
+        'box-shadow:0 8px 30px rgba(0,0,0,.18);resize:both;';
+      document.body.appendChild(tax);
+      tax.focus(); tax.select();
+      App.editing = true; editor = tax;
+      var cm = function (ok) {
+        var v = tax.value;
+        closeEditor();
+        if (!ok) return;
+        hit.rec.text = v;
+        if (App.pushHist) App.pushHist();
+        App.apply(); if (App.commit) App.commit();
+        if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
+      };
+      tax.addEventListener('keydown', function (e) {
+        if (e.key === 'Escape') { e.preventDefault(); cm(false); }
+        else if (e.key === 'Enter' && (e.metaKey || e.ctrlKey)) { e.preventDefault(); cm(true); }
+        e.stopPropagation();
+      });
+      tax.addEventListener('blur', function () { cm(true); });
+      return;
+    }
     if (!field || !App) { App && App.toast && App.toast('这一块由版式自动排版，改不了字', ''); return; }
     if (editor && editor.dataset.skEdit === field && document.activeElement === editor) return;
     var el = CV.skillEl(key);

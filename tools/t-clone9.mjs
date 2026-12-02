@@ -1,0 +1,14 @@
+import { launch } from 'file:///C:/Users/35238/.agents/skills/ai-daily-video/scripts/chrome.mjs';
+const b = await launch(); const p = await b.newPage();
+await p.setViewport({ width: 1600, height: 1000 });
+await p.evaluateOnNewDocument(() => { try { localStorage.clear(); } catch (e) {} });
+await p.goto('http://127.0.0.1:7791/index.html', { waitUntil: 'domcontentloaded' });
+await p.waitForFunction('!!(window.CV && window.App && App.doc)');
+await new Promise(r => setTimeout(r, 1500));
+await p.evaluate(async () => { App.recompose({ style: 'press', layout: 'press', ratio: '169' }); await new Promise(r => setTimeout(r, 900)); CV.skAddClone('date'); await new Promise(r => setTimeout(r, 700)); });
+const box = await p.evaluate(() => { const e = document.querySelector('.sk-clone-box'); const r = e.getBoundingClientRect(); return { x: Math.round(r.left + r.width / 2), y: Math.round(r.top + r.height / 2) }; });
+await p.mouse.click(box.x, box.y); await new Promise(r => setTimeout(r, 120)); await p.mouse.click(box.x, box.y);
+await new Promise(r => setTimeout(r, 600));
+const st = await p.evaluate(() => ({ editorOpen: !!document.querySelector('textarea[data-sk-edit]'), val: (document.querySelector('textarea[data-sk-edit]') || {}).value }));
+console.log(JSON.stringify({ box, st }));
+await b.close(); process.exit(0);
