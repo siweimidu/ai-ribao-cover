@@ -1,0 +1,13 @@
+import { launch } from 'file:///C:/Users/35238/.agents/skills/ai-daily-video/scripts/chrome.mjs';
+const b = await launch(); const p = await b.newPage();
+const errs = [];
+p.on('pageerror', e => errs.push('PAGEERROR ' + String(e.message).slice(0, 200)));
+p.on('console', m => { if (m.type() === 'error') errs.push('CONSOLE ' + m.text().slice(0, 160)); });
+await p.setViewport({ width: 1400, height: 900 });
+await p.evaluateOnNewDocument(() => { try { localStorage.clear(); } catch (e) {} });
+await p.goto('http://127.0.0.1:7791/index.html', { waitUntil: 'domcontentloaded' });
+await new Promise(r => setTimeout(r, 2500));
+const st = await p.evaluate(() => ({ hasApp: typeof window.App, hasDoc: !!(window.App && App.doc), hasCV: typeof window.CV }));
+console.log('STATE ' + JSON.stringify(st));
+console.log('ERRS ' + JSON.stringify(errs.slice(0, 5)));
+await b.close(); process.exit(0);
