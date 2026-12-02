@@ -47,9 +47,39 @@ const server = http.createServer(async (req, res) => {
         return res.end(promptTemplate(STYLES, LAYOUTS));
       }
 
+      /* 只回「有没有配、指向哪」，不回 Key 本身 */
+      if (p === '/api/ai/config' && req.method === 'GET') {
+        const c = aiConfig();
+        return sendJson(res, 200, { ok: true, hasKey: !!c.apiKey, baseURL: c.baseURL || '', model: c.model || '' });
+      }
+
+      /* 测试连通性：打 /models，能回 200 就算通 */
+      if (p === '/api/ai/ping' && req.method === 'POST') {
+        const b = await body(req);
+        const c0 = aiConfig();
+        const baseURL = (b.baseURL || c0.baseURL || '').replace(/\/+$/, '');
+        const apiKey = b.apiKey || c0.apiKey || '';
+        if (!baseURL) return sendJson(res, 200, { ok: false, error: '还没填 Base URL' });
+        try {
+          const r = await fetch(baseURL + '/models', {
+            headers: apiKey ? { Authorization: 'Bearer ' + apiKey } : {}
+          });
+          if (r.ok) return sendJson(res, 200, { ok: true, baseURL });
+          return sendJson(res, 200, { ok: false, error: 'HTTP ' + r.status + '（' + baseURL + '/models）' });
+        } catch (e) {
+          return sendJson(res, 200, { ok: false, error: String(e && e.message || e).slice(0, 160) });
+        }
+      }
+
       if (p === '/api/ai' && req.method === 'POST') {
         const b = await body(req);
-        const cfg = aiConfig();
+        const base0 = aiConfig();
+        /* 面板里填的地址/Key/模型优先，其次 studio.ai.json 与环境变量 */
+        const cfg = {
+          apiKey: b.apiKey || base0.apiKey,
+          baseURL: (b.baseURL || base0.baseURL || '').replace(/\/+$/, ''),
+          model: b.model || base0.model
+        };
         if (!cfg.apiKey) {
           return sendJson(res, 200, {
             ok: false,

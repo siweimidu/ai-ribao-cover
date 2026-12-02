@@ -2456,6 +2456,59 @@
         ta2.className = 'input'; ta2.rows = 4;
         ta2.placeholder = '描述这一期：主题、要点、想强调的数字、希望的语气…';
         holder.appendChild(rowField('创作简报', ta2, '由 serve.mjs 代理调用模型'));
+
+        /* —— 模型连接设置（存在本机，随请求发送给 serve.mjs 代理） —— */
+        var AIK = 'cover-ai-conf';
+        var saved = {};
+        try { saved = JSON.parse(localStorage.getItem(AIK) || '{}'); } catch (e) { saved = {}; }
+        var inBase = document.createElement('input');
+        inBase.className = 'input';
+        inBase.placeholder = 'https://api.deepseek.com  或  http://127.0.0.1:8787/v1（Magpie）';
+        inBase.value = saved.baseURL || '';
+        var inKey = document.createElement('input');
+        inKey.className = 'input';
+        inKey.type = 'password';
+        inKey.placeholder = 'sk-…（只存本机浏览器）';
+        inKey.value = saved.apiKey || '';
+        var inModel = document.createElement('input');
+        inModel.className = 'input';
+        inModel.placeholder = 'deepseek-chat / gpt-4o-mini / 你的网关模型名';
+        inModel.value = saved.model || '';
+        var saveConf = function () {
+          localStorage.setItem(AIK, JSON.stringify({ baseURL: inBase.value.trim(), apiKey: inKey.value.trim(), model: inModel.value.trim() }));
+        };
+        inBase.addEventListener('change', saveConf);
+        inKey.addEventListener('change', saveConf);
+        inModel.addEventListener('change', saveConf);
+
+        var connRow = el('div', 'row');
+        connRow.style.cssText = 'display:flex;gap:6px;flex-wrap:wrap';
+        var bMag = el('button', 'btn sm', '用 Magpie 本地网关');
+        bMag.type = 'button';
+        bMag.addEventListener('click', function () {
+          if (!inBase.value) inBase.value = 'http://127.0.0.1:8787/v1';
+          saveConf();
+          App.toast('已填 Magpie 地址，端口按你本机 Magpie 实际监听改一下', 'ok');
+        });
+        var bPing = el('button', 'btn sm', '测试连接');
+        bPing.type = 'button';
+        bPing.addEventListener('click', function () {
+          saveConf();
+          bPing.disabled = true; bPing.textContent = '测试中…';
+          fetch('api/ai/ping', {
+            method: 'POST', headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ baseURL: inBase.value.trim(), apiKey: inKey.value.trim() })
+          }).then(function (r) { return r.json(); }).then(function (j) {
+            bPing.disabled = false; bPing.textContent = '测试连接';
+            App.toast(j.ok ? '连接正常：' + j.baseURL : ('连接失败：' + j.error), j.ok ? 'ok' : 'err');
+          }).catch(function (e) { bPing.disabled = false; bPing.textContent = '测试连接'; App.toast('网络错误：' + e.message, 'err'); });
+        });
+        connRow.appendChild(bMag);
+        connRow.appendChild(bPing);
+        holder.appendChild(rowField('模型地址 Base URL', inBase, 'OpenAI 兼容接口，末尾不要带 /chat/completions'));
+        holder.appendChild(rowField('API 密钥', inKey, '只保存在本机浏览器；不填则用 studio.ai.json'));
+        holder.appendChild(rowField('模型名', inModel, '网关里可用的模型 id'));
+        holder.appendChild(rowField('连接', connRow, 'Magpie 是本地网关，端口以你实际监听为准'));
         var st2 = el('select', 'input');
         var op0 = document.createElement('option'); op0.value = ''; op0.textContent = '（让模型决定）';
         st2.appendChild(op0);
@@ -2469,7 +2522,7 @@
           out.classList.remove('hidden'); out.textContent = '请求中…';
           fetch('/api/ai', {
             method: 'POST', headers: { 'Content-Type': 'application/json' },
-            body: JSON.stringify({ brief: ta2.value, style: st2.value })
+            body: JSON.stringify({ brief: ta2.value, style: st2.value, baseURL: inBase.value.trim(), apiKey: inKey.value.trim(), model: inModel.value.trim() })
           }).then(function (r) { return r.json(); }).then(function (j) {
             b2.disabled = false; b2.textContent = '调用模型';
             if (j.ok) { out.textContent = JSON.stringify(j.data, null, 2); applyPayload(j.data); }

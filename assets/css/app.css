@@ -592,3 +592,22 @@ label.seclabel .hint{float:right;font-family:var(--font-mono);font-size:10.5px;f
 
 /* 画布上的额外文字块：可拖时的光标 */
 .sk-extra-block { cursor: move; user-select: none; }
+
+/* ── AI 弹窗：分段控件重做（三格等宽、浅底描边，选中＝深墨文字 + 白底 + 细描边，不再是黑块） ── */
+.modal .seg {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px;
+  padding: 6px; background: #f4f5f7; border: 1px solid #e6e8ec; border-radius: 12px;
+}
+.modal .seg > button {
+  appearance: none; border: 1px solid transparent; background: transparent;
+  height: 38px; border-radius: 9px; font-size: 13.5px; font-weight: 600; color: #6b7280;
+  cursor: pointer; transition: background .15s, color .15s, box-shadow .15s;
+}
+.modal .seg > button:hover { color: #111827; background: rgba(255,255,255,.7); }
+.modal .seg > button.on {
+  background: #fff; color: #111827; border-color: #dfe3e8;
+  box-shadow: 0 1px 2px rgba(16,24,40,.06); font-weight: 700;
+}
+/* 表单行更松快 */
+.modal .modal-b .field { margin-bottom: 14px; }
+.modal .modal-b textarea, .modal .modal-b .input { border-radius: 10px; }
