@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T04:33:22.789Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T04:46:05.841Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -4950,6 +4950,7 @@ Promise.all([
       return;
     }
     p.dataset.mode = 'layer';
+    p.dataset.style = String((App.doc && App.doc.style) || '');
     var g1 = el('div', 'group');
     var h = el('div', 'group-h');
     h.appendChild(el('span', 'group-t', '纸纹'));
@@ -4994,7 +4995,10 @@ Promise.all([
     g1.appendChild(mkSlider('不透明度', 'opacity', 0, 100, 1, '%'));
     g1.appendChild(mkSlider('噪点密度', 'noise', 0, 100, 1, '%'));
     g1.appendChild(mkSlider('纹理尺寸', 'scale', 80, 600, 10, 'px'));
-    p.appendChild(g1);
+    /* 纸纹只给「设计上就有纸感」的风格（配置里带 paperCfg 的） */
+    var stCfg = null;
+    try { stCfg = (CV.styleById && App.doc && App.doc.style) ? CV.styleById(App.doc.style) : null; } catch (e) { stCfg = null; }
+    if (!stCfg || stCfg.paperCfg) p.appendChild(g1);
 
     var g2 = el('div', 'group');
     g2.appendChild(el('div', 'group-h')).appendChild(el('span', 'group-t', '背景'));
@@ -5273,7 +5277,11 @@ Promise.all([
     setTimeout(function () { bindRangeFills(document); }, 0);
     var pane = $('#paneCanvas');
     var want = (CV.isSkillDoc && CV.isSkillDoc(App.doc)) ? 'skill' : 'layer';
-    if (pane && pane.dataset.mode !== want) { buildCanvasPane(); return; }
+    /* 同一引擎里换风格也要重建：纸纹这类分组是按风格配置挂载的 */
+    if (pane && (pane.dataset.mode !== want || pane.dataset.style !== String(App.doc && App.doc.style))) {
+      buildCanvasPane();
+      return;
+    }
     var d = App.doc;
     var sw = $('#paperSwitch');
     if (sw) sw.classList.toggle('on', !(d.paper && d.paper.on === false));
@@ -7234,6 +7242,8 @@ Promise.all([
     App.fitZoom();
     drawSel();
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc) && window.Panels && Panels.syncContent) Panels.syncContent();
+    /* 画布页要跟着「skills ↔ 图层」切换重建，否则换了风格还显示上一套的区块 */
+    if (window.Panels && Panels.syncCanvas) Panels.syncCanvas();
     if (App.syncBrand) requestAnimationFrame(function () { App.syncBrand(); });
     (function () {
       var bs = document.getElementById('brandSub');

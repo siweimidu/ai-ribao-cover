@@ -344,6 +344,8 @@
     App.fitZoom();
     drawSel();
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc) && window.Panels && Panels.syncContent) Panels.syncContent();
+    /* 画布页要跟着「skills ↔ 图层」切换重建，否则换了风格还显示上一套的区块 */
+    if (window.Panels && Panels.syncCanvas) Panels.syncCanvas();
     if (App.syncBrand) requestAnimationFrame(function () { App.syncBrand(); });
     (function () {
       var bs = document.getElementById('brandSub');
