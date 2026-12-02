@@ -53,3 +53,18 @@
 | pastel 竖版时图标被 `layoutFix(split)` 搬到标题列 | 已改为：竖画幅下直接隐藏该图标与白卡 |
 | constructivism 竖线劈开右上日期、data 的「561」压边框 | 已修（竖线下移、数字下移） |
 | beigeRed 页脚贴图标、editorial 图标压规格表 | 已修（页脚下移、图标上移缩小） |
+## 逐套验收（16:9 / 4:3 / 1:1）
+
+工具：`node tools/t-accept.mjs` 会为每套风格在三种画幅各出一张 `out/accept/<风格>-<画幅>.png`（共 72 张），
+`node tools/t-accept-build.mjs` 再拼成 6 张 4×3 对照图（`out/accept/grid-*.png`）。
+
+| 批次 | 风格 | 结论 |
+| --- | --- | --- |
+| 1 | bauhaus / beigeRed / broadsheet / candy | 三画幅均成立；bauhaus 底部色带贴画布底边属设计（满幅色带） |
+| 2 | cardlight / constructivism / data / editorial | 均成立；constructivism 竖线已改为从日期下方起，data 的「561」已移出图表边框 |
+| 3 | flat / glitch / golden / jianjinziyou | 均成立；jianjinziyou 的贴纸红字实测右边界留 4.5% 余白（缩略图看着贴边是缩放错觉） |
+| 4 | juya / juya_cn / matrix / noir | 均成立；juya 圆阵实测右边界 = 95.5% 画宽，余白 4.5% |
+| 5 | paperdoodle / pastel / ribbon / serifgrid | 均成立；pastel 竖画幅会隐藏白卡与图标（横母版塞不进竖版） |
+| 6 | sticker / swiss / xiaoxinya / zine | 均成立；zine 的六维雷达是真图层，标签与数值都可改 |
+
+> 结论口径：以**DOM 实测几何**（元素右边界/下边界 vs 画布）为准，不以缩略图目测——多轮验证表明缩略图会产生贴边/裁切错觉。
