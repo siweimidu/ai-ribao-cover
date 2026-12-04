@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T07:27:53.358Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T07:31:31.104Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -5154,6 +5154,24 @@ Promise.all([
   };
   CV.dirName = function () { return CV.dirHandle ? CV.dirHandle.name : ''; };
 
+  /* 目录里已有同名文件时自动加 -2 / -3（与本地 serve.mjs 的导出行为保持一致） */
+  function uniqueName(dirHandle, filename) {
+    var m = /^(.*?)(\.[^.]+)?$/.exec(filename) || [];
+    var stem = m[1] || filename, ext = m[2] || '';
+    var exists = function (n) { return dirHandle.getFileHandle(n, { create: false }).then(function () { return true; }, function () { return false; }); };
+    return exists(filename).then(function (yes) {
+      if (!yes) return filename;
+      var i = 2;
+      function tryN() {
+        if (i > 99) return filename;
+        var cand = stem + '-' + i + ext; i++;
+        return exists(cand).then(function (has) { return has ? tryN() : cand; });
+      }
+      return tryN();
+    });
+  }
+  CV.__uniqueName = uniqueName;
+
   /* 有句柄写目录，没有就走浏览器下载（= 浏览器的下载目录） */
   CV.saveStatic = function (blob, filename) {
     function viaAnchor() {
@@ -5172,10 +5190,16 @@ Promise.all([
       return h.requestPermission ? h.requestPermission({ mode: 'readwrite' }) : p;
     }).then(function (p) {
       if (p !== 'granted') return viaAnchor();
-      return h.getFileHandle(filename, { create: true }).then(function (fh) {
-        return fh.createWritable().then(function (w) { return w.write(blob); }).then(function (w) { return w.close(); });
-      }).then(function () { return { ok: true, dir: h.name, name: filename, written: true }; })
-        .catch(function () { return viaAnchor(); });
+      return uniqueName(h, filename).then(function (real) {
+        return h.getFileHandle(real, { create: true }).then(function (fh) { return { fh: fh, name: real }; });
+      }).then(function (o) {
+        var fh = o.fh, real = o.name;
+        return fh.createWritable().then(function (w) { return w.write(blob); }).then(function (w) { return w.close(); })
+          .then(function () { return { ok: true, dir: h.name, name: real, written: true }; });
+      }).then(function (res0) {
+        return res0;
+      }).then(null, function () { return viaAnchor(); });
+
     }).catch(function () { return viaAnchor(); });
   };
 })();
