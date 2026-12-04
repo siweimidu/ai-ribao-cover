@@ -7,7 +7,7 @@ const b = await launch();
 const p = await b.newPage();
 await p.setCacheEnabled(false);
 await p.setViewport({ width: 1600, height: 1000 });
-await p.goto('http://127.0.0.1:7798/index.html', { waitUntil: 'domcontentloaded' });
+await p.goto('http://127.0.0.1:7798/index.html?t=' + Date.now(), { waitUntil: 'domcontentloaded' });
 await p.waitForFunction('!!(window.App && window.CV)', { timeout: 30000 });
 await new Promise(r => setTimeout(r, 1200));
 await p.evaluate(async () => {
@@ -32,7 +32,8 @@ console.log('static png ' + Math.round(fs2.statSync(STATIC).size / 1024) + 'KB')
 /* 2) 本地服务器：同一份 doc 用 Playwright 出图（在 7791 页面上调用，避免跨域） */
 const p2 = await b.newPage();
 await p2.setViewport({ width: 1600, height: 1000 });
-await p2.goto('http://127.0.0.1:7791/index.html', { waitUntil: 'domcontentloaded' });
+await p2.setCacheEnabled(false);
+await p2.goto('http://127.0.0.1:7791/index.html?t=' + Date.now(), { waitUntil: 'domcontentloaded' });
 await p2.waitForFunction('!!(window.App && window.CV)', { timeout: 30000 });
 await new Promise(r => setTimeout(r, 1200));
 const sent = await p2.evaluate(async () => {

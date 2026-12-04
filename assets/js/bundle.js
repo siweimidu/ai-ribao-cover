@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T06:54:53.290Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T07:06:03.840Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -4947,6 +4947,13 @@ Promise.all([
 
   /* 克隆画布节点，把 img / background 全部换成 data URL */
   function inlineNode(node) {
+    /* 必须在「原始（已挂载）节点」上取样式：游离克隆上 getComputedStyle 拿不到 filter/尺寸 */
+    var origImgs = [].slice.call(node.querySelectorAll('img'));
+    var origStyles = origImgs.map(function (im) {
+      var cs = getComputedStyle(im);
+      return { filter: cs.filter, width: cs.width, height: cs.height, left: cs.left, top: cs.top,
+        zIndex: cs.zIndex, transform: cs.transform, opacity: cs.opacity, objectFit: cs.objectFit };
+    });
     var clone = node.cloneNode(true);
     var jobs = [];
     [].forEach.call(clone.querySelectorAll('img'), function (im) {
@@ -4971,25 +4978,87 @@ Promise.all([
     return Promise.all(jobs).then(function () {
       /* 内联完成后再把 <img> 换成 div+background（此刻 src 已是 data URL） */
       [].forEach.call(clone.querySelectorAll('img'), function () { });
-        /* <img> 的 object-fit 在 SVG foreignObject 里不生效（图标会被拉伸/错位），
-         统一换成 div + background-image，contain/cover 按 object-fit 语义还原 */
-      [].forEach.call(clone.querySelectorAll('img'), function (im) {
+        /* <img> 在 foreignObject 里会丢掉 CSS filter（.duo-icon 有双层 drop-shadow），
+         所以先把投影烘进位图，再用「内层放大一圈的 div」还原外溢的阴影 */
+      function parseShadows(f) {
+        /* Chrome 把 filter 序列化成 drop-shadow(颜色 0px 0px 4px)，颜色在前；
+           所以按「取全部 drop-shadow(...) → 抽出 3 个 px 数值 → 余下部分当颜色」来解析 */
+        var out = [];
+        String(f || '').replace(/drop-shadow\(([^)]*(?:\([^)]*\)[^)]*)*)\)/g, function (m0, body) {
+          var nums = (body.match(/-?[\d.]+px/g) || []).map(function (v) { return parseFloat(v); });
+          var color = body.replace(/-?[\d.]+px/g, '').replace(/\s+/g, ' ').trim() || 'rgba(0,0,0,.35)';
+          if (nums.length >= 2) out.push({ dx: nums[0] || 0, dy: nums[1] || 0, blur: nums[2] || 0, color: color });
+          return m0;
+        });
+        return out;
+      }
+      function bakeShadows(srcDataUrl, cssW, cssH, shadows) {
+        return new Promise(function (resolve) {
+          var im = new Image();
+          im.onload = function () {
+            var pad = 8;
+            shadows.forEach(function (sh) { pad = Math.max(pad, Math.abs(sh.dx) + sh.blur + 4, Math.abs(sh.dy) + sh.blur + 4); });
+            var W2 = Math.round(cssW + pad * 2), H2 = Math.round(cssH + pad * 2);
+            var tmp = document.createElement('canvas');
+            tmp.width = Math.round(cssW); tmp.height = Math.round(cssH);
+            /* 按 object-fit: contain 等比缩放居中（真源就是 contain，拉伸会改图标大小） */
+            var sc = Math.min(tmp.width / im.width, tmp.height / im.height);
+            var dw = im.width * sc, dh = im.height * sc;
+            tmp.getContext('2d').drawImage(im, (tmp.width - dw) / 2, (tmp.height - dh) / 2, dw, dh);
+            var cv = document.createElement('canvas');
+            cv.width = W2; cv.height = H2;
+            var x = cv.getContext('2d');
+            shadows.forEach(function (sh) {
+              x.save();
+              x.shadowColor = sh.color; x.shadowBlur = sh.blur; x.shadowOffsetX = sh.dx; x.shadowOffsetY = sh.dy;
+              x.drawImage(tmp, pad, pad);
+              x.restore();
+            });
+            x.drawImage(tmp, pad, pad);
+            resolve({ url: cv.toDataURL('image/png'), pad: pad, w: W2, h: H2 });
+          };
+          im.onerror = function () { resolve(null); };
+          im.src = srcDataUrl;
+        });
+      }
+
+      var jobs2 = [];
+      [].forEach.call(clone.querySelectorAll('img'), function (im, idx) {
         var src = im.getAttribute('src') || '';
-        if (!/^data:/.test(src)) return;              /* 后面统一删 */
-        var cs = getComputedStyle(im);
-        var d = document.createElement('div');
-        d.style.cssText = im.getAttribute('style') || '';
-        ['position', 'left', 'top', 'width', 'height', 'zIndex', 'transform', 'objectFit',
-         'filter', 'opacity', 'mixBlendMode'].forEach(function (k) { if (cs[k]) d.style[k] = cs[k]; });
-        d.style.backgroundImage = 'url("' + src + '")';
-        d.style.backgroundRepeat = 'no-repeat';
-        d.style.backgroundPosition = 'center center';
-        d.style.backgroundSize = (cs.objectFit === 'cover') ? 'cover' : 'contain';
-        if (!d.style.width) d.style.width = cs.width;
-        if (!d.style.height) d.style.height = cs.height;
-        im.parentNode.replaceChild(d, im);
+        if (!/^data:/.test(src)) { im.remove(); return; }
+        var cs = origStyles[idx] || {};
+        cs.width = parseFloat(cs.width) ? cs.width : im.width + 'px';
+        cs.height = parseFloat(cs.height) ? cs.height : im.height + 'px';
+        var shadows = parseShadows(cs.filter);
+        var w = parseFloat(cs.width) || im.width || 0;
+        var h = parseFloat(cs.height) || im.height || 0;
+        im.removeAttribute('crossorigin'); im.removeAttribute('integrity');
+        if (!shadows.length || !w || !h) {
+          /* 没投影：直接换 div + background，位置尺寸照抄 */
+          var d0 = document.createElement('div');
+          d0.style.cssText = 'position:absolute;';
+          ['left', 'top', 'width', 'height', 'zIndex', 'transform', 'opacity'].forEach(function (k) { if (cs[k]) d0.style[k] = cs[k]; });
+          if (!d0.style.width) d0.style.width = w + 'px';
+          if (!d0.style.height) d0.style.height = h + 'px';
+          d0.style.background = 'url("' + src + '") center/contain no-repeat';
+          im.parentNode.replaceChild(d0, im);
+          return;
+        }
+        jobs2.push(bakeShadows(src, w, h, shadows).then(function (baked) {
+          if (!baked) { im.remove(); return; }
+          var box = document.createElement('div');
+          box.style.cssText = 'position:absolute;';
+          ['left', 'top', 'width', 'height', 'zIndex'].forEach(function (k) { if (cs[k]) box.style[k] = cs[k]; });
+          if (!box.style.width) box.style.width = w + 'px';
+          if (!box.style.height) box.style.height = h + 'px';
+          var inner = document.createElement('div');
+          inner.style.cssText = 'position:absolute;left:' + (-baked.pad) + 'px;top:' + (-baked.pad) +
+            'px;width:' + baked.w + 'px;height:' + baked.h + 'px;background:url("' + baked.url + '") 0 0/100% 100% no-repeat';
+          box.appendChild(inner);
+          im.parentNode.replaceChild(box, im);
+        }));
       });
-      return clone;
+      return Promise.all(jobs2).then(function () { return clone; });
     });
   }
 
