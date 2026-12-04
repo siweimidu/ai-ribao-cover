@@ -808,7 +808,8 @@
     /* 加一块：版式自带的块只能隐藏/放回，这里再给「自己加一块」 */
     var g2 = el('div', 'elgroup');
     g2.appendChild(el('div', 'elgroup-t', '＋ 再加一块（可拖动、可删）'));
-    [['datebox', '日期票据（带框，同版式款）'], ['issue', '期号行（文字）'], ['note', '备注行（文字）']].forEach(function (o) {
+    [['datebox', '日期票据（带框，同版式款）'], ['issue', '期号行（文字）'], ['note', '备注行（文字）'],
+      ['outlineWhite', '描边文字 · 白字黑边'], ['outlineYellow', '描边文字 · 黄字黑边']].forEach(function (o) {
       var b = el('button', 'elitem');
       b.type = 'button';
       b.appendChild(el('b', null, '＋'));
@@ -843,6 +844,23 @@
       row.appendChild(nm);
       row.appendChild(del);
       g2.appendChild(row);
+    /* 描边文字：直接在块上给「描边 / 边色 / 外圈 / 外圈色」，改完立刻重画 */
+    if ((it.stroke || 0) > 0) {
+      var swIn = num(it.stroke, function (v) { it.stroke = Math.max(0, Number(v) || 0); App.apply(); App.commit(); }, 0.001);
+      swIn.style.width = '72px'; swIn.title = '内层描边（画幅宽度的比例，0.005 ≈ 10px）';
+      var scIn = document.createElement('input'); scIn.type = 'color'; scIn.value = it.strokeColor || '#14100a';
+      scIn.style.width = '34px'; scIn.style.height = '26px'; scIn.style.padding = '0';
+      scIn.addEventListener('input', function () { it.strokeColor = scIn.value; App.apply(); App.commit(); });
+      var swOut = num(it.stroke2 || 0, function (v) { it.stroke2 = Math.max(0, Number(v) || 0); App.apply(); App.commit(); }, 0.001);
+      swOut.style.width = '72px'; swOut.title = '外圈描边';
+      var scOut = document.createElement('input'); scOut.type = 'color'; scOut.value = it.stroke2Color || '#ffffff';
+      scOut.style.width = '34px'; scOut.style.height = '26px'; scOut.style.padding = '0';
+      scOut.addEventListener('input', function () { it.stroke2Color = scOut.value; App.apply(); App.commit(); });
+      row.appendChild(el('span', 'hint', '描边'));
+      row.appendChild(swIn); row.appendChild(scIn);
+      row.appendChild(el('span', 'hint', '外圈'));
+      row.appendChild(swOut); row.appendChild(scOut);
+    }
     });
     p.appendChild(g2);
     var pick = el('button', 'btn sm', '选中这些块去改字（双击画布上的块也行）');

@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T10:02:59.212Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T13:02:22.408Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3344,6 +3344,20 @@ CV.SK = {
         'width:' + Math.round((it.w || 0.5) * SW2) + 'px;font-size:' + Math.round((it.size || 0.03) * SW2) + 'px;' +
         'font-weight:' + (it.weight || 700) + ';color:' + (it.color || '#111') + ';line-height:1.25;z-index:26;' +
         'font-family:"MiSans Heavy","Noto Sans SC",sans-serif;';
+      /* 描边：stroke 内层，stroke+stroke2 外圈，每层 16 个方向模拟包边 */
+      if ((it.stroke || 0) > 0) {
+        var sh2 = [];
+        var ring = function (px, col) {
+          if (!(px > 0)) return;
+          for (var ri = 0; ri < 16; ri++) {
+            var th = (ri * Math.PI) / 8;
+            sh2.push((Math.cos(th) * px).toFixed(1) + 'px ' + (Math.sin(th) * px).toFixed(1) + 'px 0 ' + col);
+          }
+        };
+        ring((it.stroke || 0) * SW2, it.strokeColor || '#14100a');
+        ring(((it.stroke || 0) + (it.stroke2 || 0)) * SW2, it.stroke2Color || '#ffffff');
+        d.style.textShadow = sh2.join(',');
+      }
       st.appendChild(d);
     });
     applyHides(st, sk.hide || {});
@@ -3514,7 +3528,18 @@ CV.SK = {
     },
     date: function () { return { text: CV.todayStr().replace(/-/g, '.'), size: 0.052, color: '#c0362c', weight: 900, x: 0.06, y: 0.86, w: 0.3 }; },
     issue: function () { return { text: 'AI 日报 | 第 ' + (CV.resolveIssue ? CV.resolveIssue(window.App.doc.skill) : '') + ' 期', size: 0.034, color: '#1f2937', weight: 800, x: 0.06, y: 0.93, w: 0.5 }; },
-    note: function () { return { text: '备注：在这里写一行说明', size: 0.024, color: '#6b7280', weight: 500, x: 0.06, y: 0.965, w: 0.7 }; }
+    note: function () { return { text: '备注：在这里写一行说明', size: 0.024, color: '#6b7280', weight: 500, x: 0.06, y: 0.965, w: 0.7 }; },
+    /* 描边文字：stroke 内层 / stroke2 外圈，单位是画幅宽度的比例（和 size 一套坐标） */
+    outlineWhite: function () {
+      return { text: '描边文字', size: 0.052, color: '#ffffff', weight: 900,
+        stroke: 0.0052, strokeColor: '#14100a', stroke2: 0.0022, stroke2Color: '#ffffff',
+        x: 0.06, y: 0.72, w: 0.5 };
+    },
+    outlineYellow: function () {
+      return { text: '描边文字', size: 0.052, color: '#f5c33b', weight: 900,
+        stroke: 0.0052, strokeColor: '#14100a', stroke2: 0, stroke2Color: '#ffffff',
+        x: 0.06, y: 0.72, w: 0.5 };
+    }
   };
   /* 这套版式里实际渲染出来的每个元素，都能「再加一个」——克隆原元素，保证一模一样 */
   CV.SK_BLOCK_LABEL = { date: '日期票据', masthead: '报头', hero: '主视觉图标', title: '主标题',
@@ -3591,12 +3616,15 @@ CV.SK = {
     sk.extra.push({
       id: 'x' + Date.now().toString(36).slice(-5),
       kind: kind, text: base.text, size: base.size, color: base.color, weight: base.weight,
+      stroke: base.stroke || 0, strokeColor: base.strokeColor || '#14100a',
+      stroke2: base.stroke2 || 0, stroke2Color: base.stroke2Color || '#ffffff',
       x: Math.min(0.9, base.x + sk.extra.length * 0.02), y: Math.min(0.9, base.y + (base.kind === 'datebox' ? 0 : sk.extra.length * 0.02)), w: base.w
     });
     App.apply();
     App.commit();
     if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
-    App.toast('已加一块：' + ({ datebox: '日期票据（带框）', date: '文字日期', issue: '期号行', note: '备注行' })[kind], 'ok');
+    App.toast('已加一块：' + ({ datebox: '日期票据（带框）', date: '文字日期', issue: '期号行', note: '备注行',
+      outlineWhite: '描边文字（白字黑边）', outlineYellow: '描边文字（黄字黑边）' })[kind], 'ok');
   };
   CV.skRemoveExtra = function (id) {
     var App = window.App;
@@ -6016,7 +6044,8 @@ Promise.all([
     /* 加一块：版式自带的块只能隐藏/放回，这里再给「自己加一块」 */
     var g2 = el('div', 'elgroup');
     g2.appendChild(el('div', 'elgroup-t', '＋ 再加一块（可拖动、可删）'));
-    [['datebox', '日期票据（带框，同版式款）'], ['issue', '期号行（文字）'], ['note', '备注行（文字）']].forEach(function (o) {
+    [['datebox', '日期票据（带框，同版式款）'], ['issue', '期号行（文字）'], ['note', '备注行（文字）'],
+      ['outlineWhite', '描边文字 · 白字黑边'], ['outlineYellow', '描边文字 · 黄字黑边']].forEach(function (o) {
       var b = el('button', 'elitem');
       b.type = 'button';
       b.appendChild(el('b', null, '＋'));
@@ -6051,6 +6080,23 @@ Promise.all([
       row.appendChild(nm);
       row.appendChild(del);
       g2.appendChild(row);
+    /* 描边文字：直接在块上给「描边 / 边色 / 外圈 / 外圈色」，改完立刻重画 */
+    if ((it.stroke || 0) > 0) {
+      var swIn = num(it.stroke, function (v) { it.stroke = Math.max(0, Number(v) || 0); App.apply(); App.commit(); }, 0.001);
+      swIn.style.width = '72px'; swIn.title = '内层描边（画幅宽度的比例，0.005 ≈ 10px）';
+      var scIn = document.createElement('input'); scIn.type = 'color'; scIn.value = it.strokeColor || '#14100a';
+      scIn.style.width = '34px'; scIn.style.height = '26px'; scIn.style.padding = '0';
+      scIn.addEventListener('input', function () { it.strokeColor = scIn.value; App.apply(); App.commit(); });
+      var swOut = num(it.stroke2 || 0, function (v) { it.stroke2 = Math.max(0, Number(v) || 0); App.apply(); App.commit(); }, 0.001);
+      swOut.style.width = '72px'; swOut.title = '外圈描边';
+      var scOut = document.createElement('input'); scOut.type = 'color'; scOut.value = it.stroke2Color || '#ffffff';
+      scOut.style.width = '34px'; scOut.style.height = '26px'; scOut.style.padding = '0';
+      scOut.addEventListener('input', function () { it.stroke2Color = scOut.value; App.apply(); App.commit(); });
+      row.appendChild(el('span', 'hint', '描边'));
+      row.appendChild(swIn); row.appendChild(scIn);
+      row.appendChild(el('span', 'hint', '外圈'));
+      row.appendChild(swOut); row.appendChild(scOut);
+    }
     });
     p.appendChild(g2);
     var pick = el('button', 'btn sm', '选中这些块去改字（双击画布上的块也行）');

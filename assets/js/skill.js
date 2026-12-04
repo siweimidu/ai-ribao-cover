@@ -402,6 +402,20 @@
         'width:' + Math.round((it.w || 0.5) * SW2) + 'px;font-size:' + Math.round((it.size || 0.03) * SW2) + 'px;' +
         'font-weight:' + (it.weight || 700) + ';color:' + (it.color || '#111') + ';line-height:1.25;z-index:26;' +
         'font-family:"MiSans Heavy","Noto Sans SC",sans-serif;';
+      /* 描边：stroke 内层，stroke+stroke2 外圈，每层 16 个方向模拟包边 */
+      if ((it.stroke || 0) > 0) {
+        var sh2 = [];
+        var ring = function (px, col) {
+          if (!(px > 0)) return;
+          for (var ri = 0; ri < 16; ri++) {
+            var th = (ri * Math.PI) / 8;
+            sh2.push((Math.cos(th) * px).toFixed(1) + 'px ' + (Math.sin(th) * px).toFixed(1) + 'px 0 ' + col);
+          }
+        };
+        ring((it.stroke || 0) * SW2, it.strokeColor || '#14100a');
+        ring(((it.stroke || 0) + (it.stroke2 || 0)) * SW2, it.stroke2Color || '#ffffff');
+        d.style.textShadow = sh2.join(',');
+      }
       st.appendChild(d);
     });
     applyHides(st, sk.hide || {});
@@ -572,7 +586,18 @@
     },
     date: function () { return { text: CV.todayStr().replace(/-/g, '.'), size: 0.052, color: '#c0362c', weight: 900, x: 0.06, y: 0.86, w: 0.3 }; },
     issue: function () { return { text: 'AI 日报 | 第 ' + (CV.resolveIssue ? CV.resolveIssue(window.App.doc.skill) : '') + ' 期', size: 0.034, color: '#1f2937', weight: 800, x: 0.06, y: 0.93, w: 0.5 }; },
-    note: function () { return { text: '备注：在这里写一行说明', size: 0.024, color: '#6b7280', weight: 500, x: 0.06, y: 0.965, w: 0.7 }; }
+    note: function () { return { text: '备注：在这里写一行说明', size: 0.024, color: '#6b7280', weight: 500, x: 0.06, y: 0.965, w: 0.7 }; },
+    /* 描边文字：stroke 内层 / stroke2 外圈，单位是画幅宽度的比例（和 size 一套坐标） */
+    outlineWhite: function () {
+      return { text: '描边文字', size: 0.052, color: '#ffffff', weight: 900,
+        stroke: 0.0052, strokeColor: '#14100a', stroke2: 0.0022, stroke2Color: '#ffffff',
+        x: 0.06, y: 0.72, w: 0.5 };
+    },
+    outlineYellow: function () {
+      return { text: '描边文字', size: 0.052, color: '#f5c33b', weight: 900,
+        stroke: 0.0052, strokeColor: '#14100a', stroke2: 0, stroke2Color: '#ffffff',
+        x: 0.06, y: 0.72, w: 0.5 };
+    }
   };
   /* 这套版式里实际渲染出来的每个元素，都能「再加一个」——克隆原元素，保证一模一样 */
   CV.SK_BLOCK_LABEL = { date: '日期票据', masthead: '报头', hero: '主视觉图标', title: '主标题',
@@ -649,12 +674,15 @@
     sk.extra.push({
       id: 'x' + Date.now().toString(36).slice(-5),
       kind: kind, text: base.text, size: base.size, color: base.color, weight: base.weight,
+      stroke: base.stroke || 0, strokeColor: base.strokeColor || '#14100a',
+      stroke2: base.stroke2 || 0, stroke2Color: base.stroke2Color || '#ffffff',
       x: Math.min(0.9, base.x + sk.extra.length * 0.02), y: Math.min(0.9, base.y + (base.kind === 'datebox' ? 0 : sk.extra.length * 0.02)), w: base.w
     });
     App.apply();
     App.commit();
     if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
-    App.toast('已加一块：' + ({ datebox: '日期票据（带框）', date: '文字日期', issue: '期号行', note: '备注行' })[kind], 'ok');
+    App.toast('已加一块：' + ({ datebox: '日期票据（带框）', date: '文字日期', issue: '期号行', note: '备注行',
+      outlineWhite: '描边文字（白字黑边）', outlineYellow: '描边文字（黄字黑边）' })[kind], 'ok');
   };
   CV.skRemoveExtra = function (id) {
     var App = window.App;
