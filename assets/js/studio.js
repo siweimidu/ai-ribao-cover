@@ -204,9 +204,15 @@
     var changed = false;
     if (d.skill) {
       if (d.skill.dateLock) return false;
+      /* 跨零点翻页时：期号来源=手动（默认）就把翻页前那一期固化，日期换了期号不动；
+         来源=跟随才整版一起翻。用户自己写的报头永远不覆盖。 */
+      if (d.skill.issueFollow === true) {
+        d.skill.issue = '';
+        d.skill.header = '';
+      } else if (!d.skill.issue) {
+        d.skill.issue = String(CV.issueFor(norm || t));
+      }
       d.skill.date = t;
-      d.skill.issue = '';
-      d.skill.header = '';
       changed = true;
     }
     if (!d.content) d.content = {};

@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-03T17:59:47.282Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T06:27:41.610Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -4210,6 +4210,10 @@ CV.SK = {
   CV.skSet = function (field, value, commit) {
     var App = window.App;
     if (!App || !App.doc.skill) return;
+    /* 日期与期号互不牵连：手动改日期时，先把「当前显示的期号」固化成定值 */
+    if (field === 'date' && App.doc.skill.issueFollow !== true && !App.doc.skill.issue) {
+      App.doc.skill.issue = String(CV.issueFor(App.doc.skill.date));
+    }
     if (field === 'iconCount') App.doc.skill.iconCount = Math.max(1, Math.min(9, Number(value) || 1));
     else App.doc.skill[field] = value;
     if (App.schedule) App.schedule(); else if (App.apply) App.apply();   /* 打字时按帧合并重排 */
@@ -5137,7 +5141,9 @@ Promise.all([
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
       var f = SK_ROLE[role];
       if (f) {
-        App.doc.skill[f] = role === 'date' ? String(value).replace(/[.\/]/g, '-') : value;
+        /* 走统一入口：改日期时先固化期号，避免两条路径行为不一致 */
+        var v2 = role === 'date' ? String(value).replace(/[.\\/]/g, '-') : value;
+        CV.skSet(f, v2);
         if (!App.doc.content) App.doc.content = {};
         App.doc.content[role] = value;
         if (App.schedule) App.schedule(); else App.apply();
@@ -6714,10 +6720,21 @@ Promise.all([
     return ta;
   }
 
+  /* 期号来源：手动（与日期独立，默认）/ 跟随日期 */
+  function issueFollowCtl(sk) {
+    var cur = (sk.issueFollow === true) ? 'follow' : 'manual';
+    return seg([{ v: 'manual', t: '手动' }, { v: 'follow', t: '跟随日期' }], cur, function (v) {
+      CV.skSet('issueFollow', v === 'follow', true);
+      if (v === 'manual' && !sk.issue) CV.skSet('issue', String(CV.issueFor(sk.date)), true);
+      App.commit();
+      Panels.syncInspector();
+    });
+  }
+
   /* 行距：press/swiss/duo 通用倍率，默认 100% = 真源 */
   function lineHCtl(sk) {
     var cur = (sk.lineH != null && sk.lineH !== '') ? Number(sk.lineH) : 1;
-    return slider(cur, .6, 2, .01, function (v) { put('lineH', v); },
+    return slider(cur, .6, 2, .01, function (v) { CV.skSet('lineH', v); },
       function (v) { return Math.round(v * 100) + '%'; },
       function (v) { App.commit(); });
   }
@@ -6725,7 +6742,7 @@ Promise.all([
   /* 底纹浓度：写 doc.skill.bgOpacity（0.15–1），默认 1 = 原样 */
   function bgOpacityCtl(sk) {
     var cur = (sk.bgOpacity != null && sk.bgOpacity !== '') ? Number(sk.bgOpacity) : 1;
-    return slider(cur, .15, 1, .01, function (v) { put('bgOpacity', v); },
+    return slider(cur, .15, 1, .01, function (v) { CV.skSet('bgOpacity', v); },
       function (v) { return Math.round(v * 100) + '%'; },
       function (v) { App.commit(); });
   }
@@ -6870,6 +6887,7 @@ Promise.all([
         rowField('下组标题', duoLinesInput(sk, 'b'), '一行一句 · 最多 3 行'),
         rowField('下组大图标', duoIconSlots(sk), '点槽位 → 去左侧图标库点一个'),
         rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD · 左上橙色票据'),
+        rowField('期号来源', issueFollowCtl(sk), '手动：改日期不动期号（默认）；跟随：日期一变期号一起翻'),
         rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
         rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
         rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
@@ -6892,6 +6910,7 @@ Promise.all([
         rowField('产品名', input(sk.product, function (v) { put('product', v); }), 'swiss 品牌色第二行'),
         rowField('日期', input(sk.date, function (v) { put('date', v); }), 'YYYY-MM-DD'),
         rowField('期号', num(sk.issue, function (v) { put('issue', v); }), '留空 = 按日期推算 · 现在 ' + CV.resolveIssue(sk)),
+        rowField('期号来源', issueFollowCtl(sk), '手动：改日期不动期号（默认）；跟随：日期一变期号一起翻'),
         rowField('这期日期', followTodayCtl(sk), sk.dateLock ? '已锁定，不会跟着明天变' : '默认跟随今天（跨零点自动翻页）'),
         rowField('报头', input(sk.header, function (v) { put('header', v); }), '留空 = 自动'),
         rowField('副标行', input(sk.kicker, function (v) { put('kicker', v); }), '圆阵左下'),
@@ -8182,9 +8201,15 @@ Promise.all([
     var changed = false;
     if (d.skill) {
       if (d.skill.dateLock) return false;
+      /* 跨零点翻页时：期号来源=手动（默认）就把翻页前那一期固化，日期换了期号不动；
+         来源=跟随才整版一起翻。用户自己写的报头永远不覆盖。 */
+      if (d.skill.issueFollow === true) {
+        d.skill.issue = '';
+        d.skill.header = '';
+      } else if (!d.skill.issue) {
+        d.skill.issue = String(CV.issueFor(norm || t));
+      }
       d.skill.date = t;
-      d.skill.issue = '';
-      d.skill.header = '';
       changed = true;
     }
     if (!d.content) d.content = {};

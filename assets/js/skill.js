@@ -1268,6 +1268,10 @@
   CV.skSet = function (field, value, commit) {
     var App = window.App;
     if (!App || !App.doc.skill) return;
+    /* 日期与期号互不牵连：手动改日期时，先把「当前显示的期号」固化成定值 */
+    if (field === 'date' && App.doc.skill.issueFollow !== true && !App.doc.skill.issue) {
+      App.doc.skill.issue = String(CV.issueFor(App.doc.skill.date));
+    }
     if (field === 'iconCount') App.doc.skill.iconCount = Math.max(1, Math.min(9, Number(value) || 1));
     else App.doc.skill[field] = value;
     if (App.schedule) App.schedule(); else if (App.apply) App.apply();   /* 打字时按帧合并重排 */
