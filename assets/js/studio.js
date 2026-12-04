@@ -1819,7 +1819,8 @@
   App.exportPngStatic = function (scale) {
     scale = scale || 2;
     if (!window.CV || !CV.exportStatic) { App.toast('浏览器端出图不可用', 'err'); App.locked = false; return; }
-    App.toast('正在浏览器里出图…（首次要加载字体，约 1–3 秒）', 'wait');
+    var t0 = Date.now();
+    App.toast('正在浏览器里出图…（首次要内联字体，约 3–15 秒）', 'wait');
     CV.exportStatic(scale).then(function (blob) {
       var name = (App.slug ? App.slug() : 'cover') + '@' + scale + 'x.png';
       return CV.saveStatic(blob, name);
@@ -1828,7 +1829,7 @@
       if (!r || !r.ok) { App.toast('出图失败', 'err'); return; }
       var url = URL.createObjectURL(new Blob([], { type: 'image/png' }));
       App.lastExport = { ok: true, name: r.name, dir: r.dir, size: Math.round(App.doc.w * scale) + '×' + Math.round(App.doc.h * scale), bytes: 0, path: '' };
-      App.toast('已保存 ' + r.name + ' → ' + r.dir, 'ok');
+      App.toast('已保存 ' + r.name + ' → ' + r.dir + '（' + Math.round((Date.now() - t0) / 100) / 10 + 's）', 'ok');
       if (window.Panels && Panels.showShot) Panels.showShot('', { name: r.name, dir: r.dir, size: App.lastExport.size });
     }).catch(function (e) {
       App.locked = false;
@@ -2131,9 +2132,14 @@
         if (!doc.skill.dateLock) {
           var cur = String(doc.skill.date || '').replace(/[.\/]/g, '-').slice(0, 10);
           if (cur !== t) {
+            /* 只有「期号来源=跟随」才整版翻页；手动模式下把期号固化，别把用户写的期号/报头冲掉 */
+            if (doc.skill.issueFollow === true) {
+              doc.skill.issue = '';
+              doc.skill.header = '';
+            } else if (!doc.skill.issue) {
+              doc.skill.issue = String(CV.issueFor(cur || t));
+            }
             doc.skill.date = t;
-            doc.skill.issue = '';
-            doc.skill.header = '';
           }
         }
       } else {
