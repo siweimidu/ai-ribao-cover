@@ -101,12 +101,6 @@
       if (!m || /^data:/.test(m[2])) return;
       jobs.push(toDataURL(m[2]).then(function (d) { if (d) el.style.backgroundImage = 'url("' + d + '")'; }));
     });
-    /* 渲染后仍然不是 data: 的图片会污染 canvas，直接删掉；crossorigin 一律去掉 */
-    [].forEach.call(clone.querySelectorAll('img'), function (im) {
-      var src = im.getAttribute('src') || '';
-      if (!/^data:/.test(src)) im.remove();
-      im.removeAttribute('crossorigin'); im.removeAttribute('integrity');
-    });
     /* 编辑器专用的叠层不要进图 */
     [].forEach.call(clone.querySelectorAll('[data-sk-edit], .sk-ghost'), function (n) { n.remove(); });
     return Promise.all(jobs).then(function () {
