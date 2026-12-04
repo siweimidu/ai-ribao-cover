@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T07:31:31.104Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T10:02:59.212Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -5903,6 +5903,18 @@ Promise.all([
         ['顶栏', function (t) { return CV.S('topbar', 'rect', { x: 0, y: 0, w: CV.W, h: 96, color: t.ink }); }],
         ['元信息行', function (t) { return CV.T('meta', '2026.10.28 · 第 561 期 · 22 条', { x: 64, y: 44, w: 620, size: 15, font: 'mono', ls: .16, upper: true, color: t.ink2 }); }],
         ['大标题', function (t) { return CV.T('title', '在这里输入大标题', { x: 64, y: 150, w: 600, size: 92, fit: true, maxH: 300, font: 'heavy', color: t.ink }); }],
+        ['白字黑边', function (t) {
+          return CV.T('title', '在这里输入大标题', {
+            x: 64, y: 190, w: 640, size: 116, fit: true, maxH: 330, font: 'heavy', weight: 900,
+            color: '#ffffff', stroke: 12, strokeColor: '#14100a', lh: 1.02
+          });
+        }],
+        ['黄字黑边', function (t) {
+          return CV.T('title', '在这里输入大标题', {
+            x: 64, y: 190, w: 640, size: 116, fit: true, maxH: 330, font: 'heavy', weight: 900,
+            color: '#f5c33b', stroke: 12, strokeColor: '#14100a', lh: 1.02
+          });
+        }],
         ['描边大字（黄）', function (t) {
           return CV.T('title', '在这里输入大标题', {
             x: 64, y: 190, w: 640, size: 116, fit: true, maxH: 330, font: 'heavy', weight: 900,
@@ -7368,8 +7380,10 @@ Promise.all([
       p.appendChild(rowField('字距', slider(l.ls, -0.08, 0.3, 0.005, function (v) { live({ ls: v }); }, function (v) { return v.toFixed(3); })));
       p.appendChild(rowField('对齐', seg([{ v: 'left', t: '左' }, { v: 'center', t: '中' }, { v: 'right', t: '右' }], l.align, function (v) { patch({ align: v }); })));
       p.appendChild(rowField('颜色', colorRow(l.color, function (c) { patch({ color: c }); })));
-      p.appendChild(rowField('描边', num(l.stroke || 0, function (v) { live({ stroke: v }); })));
+      p.appendChild(rowField('描边', num(l.stroke || 0, function (v) { live({ stroke: v }); }), '内层描边（贴字的那圈），0 = 不描'));
       p.appendChild(rowField('描边色', colorRow(l.strokeColor || '#ffffff', function (c) { patch({ strokeColor: c }); })));
+      p.appendChild(rowField('外圈描边', num(l.stroke2 || 0, function (v) { live({ stroke2: v }); }), '第二层包边，叠在内层外面 · 黄字黑边再套白边就靠它'));
+      p.appendChild(rowField('外圈色', colorRow(l.stroke2Color || '#14110e', function (c) { patch({ stroke2Color: c }); })));
       var sh = el('select', 'input');
       [['', '无'], ['glow', '发光'], ['hard', '硬投影'], ['drop', '柔投影'], ['lift', '悬浮']].forEach(function (o) {
         var op = document.createElement('option');
