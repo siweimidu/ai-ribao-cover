@@ -216,6 +216,7 @@
     };
     if (sk.bgOpacity != null && sk.bgOpacity !== '') d.bgOpacity = Math.max(0, Math.min(1, Number(sk.bgOpacity)));
     if (sk.lineH != null && sk.lineH !== '') d.lineH = Math.max(.5, Math.min(2.4, Number(sk.lineH)));
+    d.tune = sk.tune || {};   /* 标题三色等版式参数，press / duo 都要传 */
     if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) d.iconCount = Number(sk.iconCount);
     /* duo：两组各自一个图标 + 2–3 行标题；字段缺失时用主标题拆成上下两半兜底 */
     if (d.layout === 'duo') {

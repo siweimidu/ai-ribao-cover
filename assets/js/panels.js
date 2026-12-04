@@ -1890,6 +1890,26 @@
     return ta;
   }
 
+  /* 版式颜色：写 sk.tune 的某个键，空 = 回真源默认 */
+  function tuneColorCtl(sk, key, def) {
+    var t = sk.tune || {};
+    var cur = t[key] || def;
+    var inp = document.createElement('input');
+    inp.type = 'color';
+    inp.value = cur;
+    inp.style.cssText = 'width:44px;height:28px;padding:0;border:1px solid var(--border);border-radius:6px;background:none';
+    inp.title = def;
+    inp.addEventListener('input', function () { CV.skSetTune(key, inp.value); });
+    inp.addEventListener('change', function () { CV.skSetTune(key, inp.value, true); });
+    var btn = el('button', 'btn sm', '复位');
+    btn.type = 'button';
+    btn.addEventListener('click', function () { CV.skSetTune(key, '', true); });
+    var wrap = el('div', 'row');
+    wrap.style.cssText = 'display:flex;gap:6px;align-items:center';
+    wrap.appendChild(inp); wrap.appendChild(btn);
+    return wrap;
+  }
+
   /* 期号来源：手动（与日期独立，默认）/ 跟随日期 */
   function issueFollowCtl(sk) {
     var cur = (sk.issueFollow === true) ? 'follow' : 'manual';
@@ -2068,6 +2088,9 @@
         rowField('行距', lineHCtl(sk), '组内各行的距离 · 100% = 真源 · 也可只调这一组'),
         rowField('标题黑描边', duoTuneCtl(sk, 'strokeFront', 0, .40, .01), '黄字外侧的黑边 · 默认 16%'),
         rowField('外圈白描边', duoTuneCtl(sk, 'strokeHalo', 0, .30, .01), '黑边外侧的留白 · 默认 10%'),
+        rowField('标题字色', tuneColorCtl(sk, 'fill', '#ffc21a'), '黄字 / 白字都在这里改'),
+        rowField('黑边颜色', tuneColorCtl(sk, 'strokeFrontColor', '#151515'), '内层描边颜色 · 白字黑边 = 白字 + 黑边'),
+        rowField('白边颜色', tuneColorCtl(sk, 'strokeHaloColor', '#ffffff'), '外圈描边颜色'),
         rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
         rowField('对齐画布', alignBar(), '先点一块再对齐'),
         tuneReset,
@@ -2088,6 +2111,9 @@
         rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
         rowField('底纹浓度', bgOpacityCtl(sk), '默认 100% · 嫌抢字可以调低'),
         rowField('行距', lineHCtl(sk), '标题各行之间的距离 · 100% = 真源'),
+        rowField('标题字色', tuneColorCtl(sk, 'fill', '#ffc21a'), '黄字 / 白字都在这里改'),
+        rowField('黑边颜色', tuneColorCtl(sk, 'strokeFrontColor', '#151515'), '内层描边颜色 · 白字黑边 = 白字 + 黑边'),
+        rowField('白边颜色', tuneColorCtl(sk, 'strokeHaloColor', '#ffffff'), '外圈描边颜色'),
         rowField('图标数量', iconCountCtl(sk), '拖滑块或点 − / + · 右键圆阵里的图标可单独删'),
         rowField('圆阵图标', iconSlots(sk), '点槽位 → 去左侧图标库点一个；右键删掉这一枚'),
         rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),

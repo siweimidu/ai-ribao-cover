@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T13:02:22.408Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T13:30:25.641Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3158,6 +3158,7 @@ CV.SK = {
     };
     if (sk.bgOpacity != null && sk.bgOpacity !== '') d.bgOpacity = Math.max(0, Math.min(1, Number(sk.bgOpacity)));
     if (sk.lineH != null && sk.lineH !== '') d.lineH = Math.max(.5, Math.min(2.4, Number(sk.lineH)));
+    d.tune = sk.tune || {};   /* 标题三色等版式参数，press / duo 都要传 */
     if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) d.iconCount = Number(sk.iconCount);
     /* duo：两组各自一个图标 + 2–3 行标题；字段缺失时用主标题拆成上下两半兜底 */
     if (d.layout === 'duo') {
@@ -4533,6 +4534,15 @@ function applySwissLineH(stageEl, lH) {
 }
 if (typeof window !== 'undefined') window.applySwissLineH = applySwissLineH;
 
+/* 标题三色可调：字色 fill、内层描边 strokeFrontColor、外圈色 strokeHaloColor */
+function applyTitleColors(svg, T) {
+  if (!svg || !T) return;
+  var f = svg.querySelectorAll('text.front'), h = svg.querySelectorAll('text.halo');
+  if (T.fill) [].forEach.call(f, function (t) { t.style.fill = T.fill; });
+  if (T.strokeFrontColor) [].forEach.call(f, function (t) { t.style.stroke = T.strokeFrontColor; });
+  if (T.strokeHaloColor) [].forEach.call(h, function (t) { t.style.stroke = T.strokeHaloColor; t.style.fill = T.strokeHaloColor; });
+}
+
 const RATIO_SIZES = { '169': [1920, 1080], '916': [1080, 1920], '43': [1440, 1080], '11': [1080, 1080], '34': [1080, 1440], '1610': [1920, 1200], '67': [1080, 1260] };
 
 function renderCover(data){
@@ -4677,6 +4687,7 @@ function renderCover(data){
       });
     });
     stage.appendChild(svg);
+    applyTitleColors(svg, data.tune || {});
     window.__last.titleSize = Math.round(size); window.__last.titleLines = lines;
   } else if (data.layout === 'duo') {
     /* 版式：报头一条（水平居中）+ 上下等分两组，满版。每组 2–3 行。
@@ -4840,6 +4851,7 @@ function renderCover(data){
       if (!realW || realW + 8 <= textW) break;
       szFinal = Math.max(40, Math.floor(szFinal * (textW - 8) / realW));
     }
+    [].forEach.call(stage.querySelectorAll('.duo-title'), function (sv) { applyTitleColors(sv, T); });
     window.__last.titleSize = szFinal;
     window.__last.wrap = pick === 0 ? 'user' : ('mask' + pick);
     window.__last.duo = sides.map(sd => ({ icon: sd.icon, lines: sd.final, size: szFinal }));
@@ -7126,6 +7138,26 @@ Promise.all([
     return ta;
   }
 
+  /* 版式颜色：写 sk.tune 的某个键，空 = 回真源默认 */
+  function tuneColorCtl(sk, key, def) {
+    var t = sk.tune || {};
+    var cur = t[key] || def;
+    var inp = document.createElement('input');
+    inp.type = 'color';
+    inp.value = cur;
+    inp.style.cssText = 'width:44px;height:28px;padding:0;border:1px solid var(--border);border-radius:6px;background:none';
+    inp.title = def;
+    inp.addEventListener('input', function () { CV.skSetTune(key, inp.value); });
+    inp.addEventListener('change', function () { CV.skSetTune(key, inp.value, true); });
+    var btn = el('button', 'btn sm', '复位');
+    btn.type = 'button';
+    btn.addEventListener('click', function () { CV.skSetTune(key, '', true); });
+    var wrap = el('div', 'row');
+    wrap.style.cssText = 'display:flex;gap:6px;align-items:center';
+    wrap.appendChild(inp); wrap.appendChild(btn);
+    return wrap;
+  }
+
   /* 期号来源：手动（与日期独立，默认）/ 跟随日期 */
   function issueFollowCtl(sk) {
     var cur = (sk.issueFollow === true) ? 'follow' : 'manual';
@@ -7304,6 +7336,9 @@ Promise.all([
         rowField('行距', lineHCtl(sk), '组内各行的距离 · 100% = 真源 · 也可只调这一组'),
         rowField('标题黑描边', duoTuneCtl(sk, 'strokeFront', 0, .40, .01), '黄字外侧的黑边 · 默认 16%'),
         rowField('外圈白描边', duoTuneCtl(sk, 'strokeHalo', 0, .30, .01), '黑边外侧的留白 · 默认 10%'),
+        rowField('标题字色', tuneColorCtl(sk, 'fill', '#ffc21a'), '黄字 / 白字都在这里改'),
+        rowField('黑边颜色', tuneColorCtl(sk, 'strokeFrontColor', '#151515'), '内层描边颜色 · 白字黑边 = 白字 + 黑边'),
+        rowField('白边颜色', tuneColorCtl(sk, 'strokeHaloColor', '#ffffff'), '外圈描边颜色'),
         rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
         rowField('对齐画布', alignBar(), '先点一块再对齐'),
         tuneReset,
@@ -7324,6 +7359,9 @@ Promise.all([
         rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
         rowField('底纹浓度', bgOpacityCtl(sk), '默认 100% · 嫌抢字可以调低'),
         rowField('行距', lineHCtl(sk), '标题各行之间的距离 · 100% = 真源'),
+        rowField('标题字色', tuneColorCtl(sk, 'fill', '#ffc21a'), '黄字 / 白字都在这里改'),
+        rowField('黑边颜色', tuneColorCtl(sk, 'strokeFrontColor', '#151515'), '内层描边颜色 · 白字黑边 = 白字 + 黑边'),
+        rowField('白边颜色', tuneColorCtl(sk, 'strokeHaloColor', '#ffffff'), '外圈描边颜色'),
         rowField('图标数量', iconCountCtl(sk), '拖滑块或点 − / + · 右键圆阵里的图标可单独删'),
         rowField('圆阵图标', iconSlots(sk), '点槽位 → 去左侧图标库点一个；右键删掉这一枚'),
         rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),

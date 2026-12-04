@@ -117,6 +117,22 @@
 
 验收：`tools/t-audit3.mjs` —— 改日期后画布 diff 只剩 `date` 一项（masthead 保持「第 68 期」）、行距滑杆 `lineH=1.5` 且跨度增长、点按钮出图文件落在配置目录。
 
+#### 2026-12 标题三色（在属性面板里改）
+
+duo（双图标报纸）与 press / swiss 的属性面板新增三项颜色，改完立刻重画，导出一致：
+
+| 控件 | tune 键 | 说明 |
+| --- | --- | --- |
+| 标题字色 | `fill` | 默认 `#ffc21a`（黄字）；改成 `#ffffff` 就是白字 |
+| 黑边颜色 | `strokeFrontColor` | 内层描边，默认 `#151515` |
+| 白边颜色 | `strokeHaloColor` | 外圈描边，默认 `#ffffff` |
+
+渲染实现：`applyTitleColors()` 在 SVG 挂载后按 tune 覆盖 `text.front` 的 fill/stroke 与 `text.halo` 的 stroke+fill；
+tune 为空时完全不覆盖，因此 press/swiss/duo 与 skills 真源仍逐像素一致。
+
+验收：duo 面板出现「标题字色 / 黑边颜色 / 白边颜色」；设为 `#ffffff` + `#14100a` 后，
+front 计算样式由 `rgb(255,194,26)/rgb(21,21,21)` 变为 `rgb(255,255,255)/rgb(20,16,10)`（白字黑边）。
+
 #### 2026-12 文字描边参数（新增）
 
 **skills 版式（报纸头版 / 极简圆阵 / 双图标报纸）的「文字」页** —— 「＋ 再加一块」里新增两项：

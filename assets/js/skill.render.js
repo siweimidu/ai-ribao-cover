@@ -200,6 +200,15 @@ function applySwissLineH(stageEl, lH) {
 }
 if (typeof window !== 'undefined') window.applySwissLineH = applySwissLineH;
 
+/* 标题三色可调：字色 fill、内层描边 strokeFrontColor、外圈色 strokeHaloColor */
+function applyTitleColors(svg, T) {
+  if (!svg || !T) return;
+  var f = svg.querySelectorAll('text.front'), h = svg.querySelectorAll('text.halo');
+  if (T.fill) [].forEach.call(f, function (t) { t.style.fill = T.fill; });
+  if (T.strokeFrontColor) [].forEach.call(f, function (t) { t.style.stroke = T.strokeFrontColor; });
+  if (T.strokeHaloColor) [].forEach.call(h, function (t) { t.style.stroke = T.strokeHaloColor; t.style.fill = T.strokeHaloColor; });
+}
+
 const RATIO_SIZES = { '169': [1920, 1080], '916': [1080, 1920], '43': [1440, 1080], '11': [1080, 1080], '34': [1080, 1440], '1610': [1920, 1200], '67': [1080, 1260] };
 
 function renderCover(data){
@@ -344,6 +353,7 @@ function renderCover(data){
       });
     });
     stage.appendChild(svg);
+    applyTitleColors(svg, data.tune || {});
     window.__last.titleSize = Math.round(size); window.__last.titleLines = lines;
   } else if (data.layout === 'duo') {
     /* 版式：报头一条（水平居中）+ 上下等分两组，满版。每组 2–3 行。
@@ -507,6 +517,7 @@ function renderCover(data){
       if (!realW || realW + 8 <= textW) break;
       szFinal = Math.max(40, Math.floor(szFinal * (textW - 8) / realW));
     }
+    [].forEach.call(stage.querySelectorAll('.duo-title'), function (sv) { applyTitleColors(sv, T); });
     window.__last.titleSize = szFinal;
     window.__last.wrap = pick === 0 ? 'user' : ('mask' + pick);
     window.__last.duo = sides.map(sd => ({ icon: sd.icon, lines: sd.final, size: szFinal }));
