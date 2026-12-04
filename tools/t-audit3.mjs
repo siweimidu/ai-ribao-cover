@@ -80,7 +80,12 @@ const btn = await p.evaluate(async () => {
   document.querySelector('#btnPng').click();
   return true;
 });
-await new Promise(r => setTimeout(r, 5000));
+/* 冷启动 puppeteer 可能超过 5 秒：轮询到真正导出完成（最多 40 秒） */
+for (let i = 0; i < 40; i++) {
+  await new Promise(r => setTimeout(r, 1000));
+  const done = await p.evaluate(() => !!(App.lastExport && App.lastExport.ok));
+  if (done) break;
+}
 let files = [];
 try { files = fs2.readdirSync(TMP); } catch (e) { }
 out.export = { clicked: btn, files, lastExport: await p.evaluate(() => App.lastExport || null) };

@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T06:27:41.610Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T06:33:01.450Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -4887,8 +4887,14 @@ Promise.all([
   }
   function rowField(label, node, hint) {
     var f = el('div', 'field');
-    /* 记住控件身份：面板重建后按这个把焦点/光标放回去 */
-    if (node && node.dataset && !node.dataset.f) node.dataset.f = 'f:' + label;
+    /* 记住控件身份：面板重建后按这个把焦点/光标放回去。
+       滑杆这类行的外层是 div，真控件在里面，标识要打在 input 上才找得到。 */
+    if (node && node.dataset) {
+      var focusable = (node.matches && node.matches('input,textarea,select')) ? node
+        : (node.querySelector && node.querySelector('input,textarea,select'));
+      var targetNode = focusable || node;
+      if (targetNode.dataset && !targetNode.dataset.f) targetNode.dataset.f = 'f:' + label;
+    }
     var lb = el('label');
     lb.appendChild(el('span', null, label));
     if (hint) lb.appendChild(el('span', 'hint', hint));
