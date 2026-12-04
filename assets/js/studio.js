@@ -1808,13 +1808,35 @@
     }).catch(function (err) {
       App.locked = false;
       if (err.message === 'no-render-api') {
-        App.toast('静态托管模式：已改为导出 JSON（本地跑工具可出图）', 'ok');
-        App.exportJson();
+        /* 静态托管：在浏览器里直接栅格化出 PNG（不再退化成 JSON） */
+        App.exportPngStatic(scale);
       } else {
         App.toast('出图失败：' + err.message, 'err');
       }
     });
   };
+  /* 浏览器端出图：静态托管（Pages）也能拿到 PNG，直接进下载目录或用户选的目录 */
+  App.exportPngStatic = function (scale) {
+    scale = scale || 2;
+    if (!window.CV || !CV.exportStatic) { App.toast('浏览器端出图不可用', 'err'); App.locked = false; return; }
+    App.toast('正在浏览器里出图…（首次要加载字体，约 1–3 秒）', 'wait');
+    CV.exportStatic(scale).then(function (blob) {
+      var name = (App.slug ? App.slug() : 'cover') + '@' + scale + 'x.png';
+      return CV.saveStatic(blob, name);
+    }).then(function (r) {
+      App.locked = false;
+      if (!r || !r.ok) { App.toast('出图失败', 'err'); return; }
+      var url = URL.createObjectURL(new Blob([], { type: 'image/png' }));
+      App.lastExport = { ok: true, name: r.name, dir: r.dir, size: Math.round(App.doc.w * scale) + '×' + Math.round(App.doc.h * scale), bytes: 0, path: '' };
+      App.toast('已保存 ' + r.name + ' → ' + r.dir, 'ok');
+      if (window.Panels && Panels.showShot) Panels.showShot('', { name: r.name, dir: r.dir, size: App.lastExport.size });
+    }).catch(function (e) {
+      App.locked = false;
+      App.toast('出图失败：' + e.message + '（已退回导出 JSON）', 'err');
+      App.exportJson();
+    });
+  };
+
   /* 读图 -> 压到 1600px 宽 -> dataURL，避免 JSON 过大 */
   App.pickImage = function (file, asBg) {
     if (!file || !/^image\//.test(file.type)) { App.toast('请拖入图片文件', 'err'); return; }

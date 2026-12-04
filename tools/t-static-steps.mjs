@@ -1,0 +1,56 @@
+import { launch } from 'file:///C:/Users/35238/.agents/skills/ai-daily-video/scripts/chrome.mjs';
+const b = await launch(); const p = await b.newPage();
+const errs = []; p.on('pageerror', e => errs.push(e.message));
+await p.setCacheEnabled(false);
+await p.setViewport({ width: 1600, height: 1000 });
+await p.goto('http://127.0.0.1:7798/index.html', { waitUntil: 'domcontentloaded' });
+await p.waitForFunction('!!(window.App && window.CV && CV.__exportDebug)', { timeout: 30000 });
+await new Promise(r => setTimeout(r, 1200));
+await p.evaluate(async () => {
+  const doc = CV.composeSkill(CV.styleById('duo'), CV.defaultContent(), '169');
+  doc.skill.a.lines = ['静态出图验收']; doc.skill.b.lines = ['第二组'];
+  App.setDoc(doc); await new Promise(r => setTimeout(r, 900));
+});
+const steps = await p.evaluate(async () => {
+  const out = {};
+  const T = () => performance.now();
+  const stage = document.querySelector('.cv-skill');
+  out.stage = [stage.offsetWidth, stage.offsetHeight];
+  out.families = Object.keys(CV.__exportDebug.usedFamilies(stage)).slice(0, 12);
+  let t0 = T();
+  const css = await CV.__exportDebug.buildCss(stage);
+  out.cssMs = Math.round(T() - t0); out.cssLen = css.length;
+  out.cssHasDataFont = /@font-face[\s\S]{0,200}data:font/.test(css);
+  t0 = T();
+  const clone = await CV.__exportDebug.inlineNode(stage);
+  out.cloneMs = Math.round(T() - t0);
+  out.imgCount = clone.querySelectorAll('img').length;
+  out.imgDataCount = Array.from(clone.querySelectorAll('img')).filter(i => /^data:/.test(i.getAttribute('src') || '')).length;
+  /* 组装 + 序列化 */
+  const w = stage.offsetWidth, h = stage.offsetHeight;
+  const holder = document.createElement('div');
+  holder.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+  holder.style.cssText = 'width:' + w + 'px;height:' + h + 'px;position:relative;margin:0';
+  const st = document.createElement('style'); st.textContent = css; holder.appendChild(st);
+  holder.appendChild(clone);
+  t0 = T();
+  const inner = new XMLSerializer().serializeToString(holder);
+  out.serMs = Math.round(T() - t0); out.innerLen = inner.length;
+  const svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '"><foreignObject x="0" y="0" width="' + w + '" height="' + h + '">' + inner + '</foreignObject></svg>';
+  out.svgMB = +(svg.length / 1048576).toFixed(2);
+  const url = URL.createObjectURL(new Blob([svg], { type: 'image/svg+xml;charset=utf-8' }));
+  t0 = T();
+  const res = await new Promise(resolve => {
+    const img = new Image();
+    const to = setTimeout(() => resolve('timeout'), 20000);
+    img.onload = () => { clearTimeout(to); resolve('load ' + img.width + 'x' + img.height); };
+    img.onerror = () => { clearTimeout(to); resolve('error'); };
+    img.src = url;
+  });
+  out.imgResult = res; out.imgMs = Math.round(T() - t0);
+  URL.revokeObjectURL(url);
+  return out;
+});
+console.log(JSON.stringify(steps, null, 1));
+if (errs.length) console.log('JS ' + [...new Set(errs)].slice(0,3).join(' | '));
+await b.close(); process.exit(0);

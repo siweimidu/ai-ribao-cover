@@ -117,6 +117,19 @@
 
 验收：`tools/t-audit3.mjs` —— 改日期后画布 diff 只剩 `date` 一项（masthead 保持「第 68 期」）、行距滑杆 `lineH=1.5` 且跨度增长、点按钮出图文件落在配置目录。
 
+#### 2026-12 静态托管（Pages）也能出 PNG 了（第 5 轮）
+
+之前线上点「出图」会退化成 **下载 JSON**（静态站没有 `/api/render`）。现在改成浏览器端栅格化：
+
+- 画布节点 → SVG `foreignObject`，只内联**实际用到的字体**（woff2，去掉 ttf 回退，SVG ≈11.6MB）
+- 底纹/图标全部转 data URL；`<img>` 换 `div + background-size:contain`（`object-fit` 在 foreignObject 里不生效）
+- 用 **data: URL** 而不是 blob: URL（blob 会污染 canvas，`toBlob` 直接抛 SecurityError）
+- 保存：点「选择文件夹…」走 File System Access（句柄存 IndexedDB，下次直接用），不选就进浏览器下载目录
+
+实测：`tools/t-static-export.mjs` 5/5（静态模式识别、模块加载、2× 出图 6.9MB、PNG 落到下载目录）。
+
+**已知限制**：浏览器这条路径与本地 Playwright 出图相比，纸色/标题区逐像素一致，但左侧大图标区域有差异（3.87% 像素、平均差 5.9/255）。要像素级一致请用本地 `node tools/serve.mjs`。
+
 #### 2026-12 三轮实测补漏（第 4 轮）
 
 | 检查 | 结果 |

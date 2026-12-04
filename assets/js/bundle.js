@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T06:33:01.450Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T06:54:53.290Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -4863,6 +4863,258 @@ Promise.all([
   .catch(function(){ window.__ready = true; });
 
 
+/* ==== export-static.js ==== */
+/* 浏览器端出图：静态托管（GitHub Pages）没有 /api/render 时用这条
+   做法：把画布节点 + skill.css + 字体/底纹/图标（全部转 data URL）塞进 SVG 的 foreignObject，
+   再用 <img> 画到 canvas，最后写文件。输出与本地 Playwright 那条路径同尺寸。 */
+(function () {
+  var CV = window.CV = window.CV || {};
+
+  var cache = { css: null, fonts: {}, imgs: {} };
+
+  function b64(buf) {
+    var bytes = new Uint8Array(buf), s = '', CH = 0x8000;
+    for (var i = 0; i < bytes.length; i += CH) s += String.fromCharCode.apply(null, bytes.subarray(i, i + CH));
+    return btoa(s);
+  }
+  function assetUrl(rel) {
+    try { return new URL(rel, location.href).href; } catch (e) { return rel; }
+  }
+  function absOf(u) {
+    try { return new URL(u, location.href).href; } catch (e) { return u; }
+  }
+
+  /* 资源 → data URL（同源 fetch，失败返回 null） */
+  function toDataURL(url, base) {
+    var abs = base ? (function () { try { return new URL(url, base).href; } catch (e) { return absOf(url); } })() : absOf(url);
+    if (cache.imgs[abs]) return Promise.resolve(cache.imgs[abs]);
+    return fetch(abs).then(function (r) { return r.ok ? r.blob() : null; }).then(function (b) {
+      if (!b) return null;
+      return new Promise(function (res) {
+        var fr = new FileReader();
+        fr.onload = function () { cache.imgs[abs] = fr.result; res(fr.result); };
+        fr.onerror = function () { res(null); };
+        fr.readAsDataURL(b);
+      });
+    }).catch(function () { return null; });
+  }
+
+  /* 画布上真正用到的字体族（避免把 4 个 4MB 的中文字体全塞进去） */
+  function usedFamilies(stage) {
+    var fams = {};
+    [].forEach.call(stage.querySelectorAll('*'), function (n) {
+      var f = getComputedStyle(n).fontFamily || '';
+      f.split(',').forEach(function (x) {
+        var k = x.trim().replace(/^["']|["']$/g, '');
+        if (k) fams[k.toLowerCase()] = true;
+      });
+    });
+    return fams;
+  }
+  function keepOnlyUsedFonts(css, fams) {
+    /* 只留 woff2：ttf 回退每个 7.8MB，内联后会把 SVG 撑到 30MB+ */
+    css = css.replace(/,\s*url\((['"]?)[^'")]+\.ttf\1\)\s*format\((['"])truetype\2\)/gi, '');
+    return css.replace(/@font-face\s*\{[^}]*\}/g, function (block) {
+      var m = /font-family\s*:\s*(['"]?)([^;'"]+)\1/i.exec(block);
+      var name = m ? m[2].trim().toLowerCase() : '';
+      return fams[name] ? block : '';
+    });
+  }
+
+  /* 取出 skill.css 并把 @font-face / url() 换成 data URL */
+  function buildCss(stage) {
+    if (cache.css) return Promise.resolve(cache.css);
+    var cssURL = assetUrl('assets/css/skill.css');
+    return fetch(cssURL).then(function (r) { return r.text(); }).then(function (rawCss) {
+      var css = stage ? keepOnlyUsedFonts(rawCss, usedFamilies(stage)) : rawCss;
+      var urls = [];
+      css.replace(/url\((['"]?)([^'")]+)\1\)/g, function (m, q, u) {
+        if (!/^data:/.test(u)) urls.push(u);
+        return m;
+      });
+      var uniq = urls.filter(function (u, i) { return urls.indexOf(u) === i; });
+      return Promise.all(uniq.map(function (u) { return toDataURL(u, cssURL); })).then(function (data) {
+        var map = {};
+        uniq.forEach(function (u, i) { if (data[i]) map[u] = data[i]; });
+        var out = css.replace(/url\((['"]?)([^'")]+)\1\)/g, function (m, q, u) {
+          return map[u] ? 'url("' + map[u] + '")' : m;
+        });
+        cache.css = out;
+        return out;
+      });
+    });
+  }
+
+  /* 克隆画布节点，把 img / background 全部换成 data URL */
+  function inlineNode(node) {
+    var clone = node.cloneNode(true);
+    var jobs = [];
+    [].forEach.call(clone.querySelectorAll('img'), function (im) {
+      var src = im.getAttribute('src') || '';
+      if (!src || /^data:/.test(src)) return;
+      jobs.push(toDataURL(src).then(function (d) { if (d) im.setAttribute('src', d); }));
+    });
+    [].forEach.call(clone.querySelectorAll('.bg, [style*="background-image"]'), function (el) {
+      var bgi = (el.style && el.style.backgroundImage) || '';
+      var m = /url\((['"]?)([^'")]+)\1\)/.exec(bgi);
+      if (!m || /^data:/.test(m[2])) return;
+      jobs.push(toDataURL(m[2]).then(function (d) { if (d) el.style.backgroundImage = 'url("' + d + '")'; }));
+    });
+    /* 渲染后仍然不是 data: 的图片会污染 canvas，直接删掉；crossorigin 一律去掉 */
+    [].forEach.call(clone.querySelectorAll('img'), function (im) {
+      var src = im.getAttribute('src') || '';
+      if (!/^data:/.test(src)) im.remove();
+      im.removeAttribute('crossorigin'); im.removeAttribute('integrity');
+    });
+    /* 编辑器专用的叠层不要进图 */
+    [].forEach.call(clone.querySelectorAll('[data-sk-edit], .sk-ghost'), function (n) { n.remove(); });
+    return Promise.all(jobs).then(function () {
+      /* 内联完成后再把 <img> 换成 div+background（此刻 src 已是 data URL） */
+      [].forEach.call(clone.querySelectorAll('img'), function () { });
+        /* <img> 的 object-fit 在 SVG foreignObject 里不生效（图标会被拉伸/错位），
+         统一换成 div + background-image，contain/cover 按 object-fit 语义还原 */
+      [].forEach.call(clone.querySelectorAll('img'), function (im) {
+        var src = im.getAttribute('src') || '';
+        if (!/^data:/.test(src)) return;              /* 后面统一删 */
+        var cs = getComputedStyle(im);
+        var d = document.createElement('div');
+        d.style.cssText = im.getAttribute('style') || '';
+        ['position', 'left', 'top', 'width', 'height', 'zIndex', 'transform', 'objectFit',
+         'filter', 'opacity', 'mixBlendMode'].forEach(function (k) { if (cs[k]) d.style[k] = cs[k]; });
+        d.style.backgroundImage = 'url("' + src + '")';
+        d.style.backgroundRepeat = 'no-repeat';
+        d.style.backgroundPosition = 'center center';
+        d.style.backgroundSize = (cs.objectFit === 'cover') ? 'cover' : 'contain';
+        if (!d.style.width) d.style.width = cs.width;
+        if (!d.style.height) d.style.height = cs.height;
+        im.parentNode.replaceChild(d, im);
+      });
+      return clone;
+    });
+  }
+
+  function stageOf() {
+    var st = document.querySelector('.cv-skill');
+    if (st && st.offsetWidth) return st;
+    var r = window.App && App.root;
+    return r || null;
+  }
+
+  /* 调试出口（分段计时用） */
+  CV.__exportDebug = { buildCss: buildCss, inlineNode: inlineNode, usedFamilies: usedFamilies };
+
+  /* 主入口：返回 PNG Blob */
+  CV.exportStatic = function (scale) {
+    scale = scale || 2;
+    var stage = stageOf();
+    if (!stage) return Promise.reject(new Error('没有可导出的画布'));
+    var w = Math.round(stage.offsetWidth || stage.getBoundingClientRect().width);
+    var h = Math.round(stage.offsetHeight || stage.getBoundingClientRect().height);
+    if (!w || !h) return Promise.reject(new Error('画布尺寸为 0'));
+
+    return Promise.all([buildCss(), inlineNode(stage)]).then(function (res) {
+      var css = res[0], clone = res[1];
+      var holder = document.createElement('div');
+      holder.setAttribute('xmlns', 'http://www.w3.org/1999/xhtml');
+      holder.style.cssText = 'width:' + w + 'px;height:' + h + 'px;position:relative;margin:0';
+      /* 样式放在最前面，用 CDATA 包住：CSS 里的 > & 等符号不会被 XML 转义破坏 */
+      var stEl = document.createElement('style');
+      stEl.setAttribute('type', 'text/css');
+      try { stEl.appendChild(document.createCDATASection(css)); } catch (e) { stEl.textContent = css; }
+      holder.appendChild(stEl);
+      holder.appendChild(clone);
+      /* 必须走 XMLSerializer：HTML 里的 <br> / 未闭合标签在 XML 里非法，<img> 会直接加载失败 */
+      var inner = new XMLSerializer().serializeToString(holder);
+      var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' +
+        '<foreignObject x="0" y="0" width="' + w + '" height="' + h + '">' + inner + '</foreignObject></svg>';
+
+      CV.__prog = 'svg:' + Math.round(svg.length / 1048576) + 'MB';
+      /* data: URL 不会污染 canvas；blob: URL 会让 toBlob 抛 SecurityError */
+      var bytes = new TextEncoder().encode(svg);
+      var url = 'data:image/svg+xml;base64,' + b64(bytes.buffer);
+      return new Promise(function (resolve, reject) {
+        var img = new Image();
+        CV.__prog = 'decoding';
+        img.onload = function () {
+          CV.__prog = 'decoded';
+          var c = document.createElement('canvas');
+          c.width = Math.round(w * scale);
+          c.height = Math.round(h * scale);
+          var x = c.getContext('2d');
+          x.fillStyle = '#ffffff';
+          x.fillRect(0, 0, c.width, c.height);
+          x.drawImage(img, 0, 0, c.width, c.height);
+          URL.revokeObjectURL(url);
+          CV.__prog = 'encoding';
+          c.toBlob(function (b) { CV.__prog = b ? 'done' : 'blob-null'; b ? resolve(b) : reject(new Error('canvas 转 PNG 失败')); }, 'image/png');
+        };
+        img.onerror = function () { reject(new Error('SVG 栅格化失败')); };
+        img.src = url;
+      });
+    });
+  };
+
+  /* ---------- 静态模式下的「导出目录」：File System Access + IndexedDB 记住句柄 ---------- */
+  var DB = 'cover-fs', STORE = 'handles';
+  function idb() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open(DB, 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore(STORE); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function idbSet(k, v) {
+    return idb().then(function (db) {
+      return new Promise(function (res) { var t = db.transaction(STORE, 'readwrite'); t.objectStore(STORE).put(v, k); t.oncomplete = function () { res(true); }; });
+    }).catch(function () { return false; });
+  }
+  function idbGet(k) {
+    return idb().then(function (db) {
+      return new Promise(function (res) { var t = db.transaction(STORE, 'readonly'), q = t.objectStore(STORE).get(k); q.onsuccess = function () { res(q.result || null); }; q.onerror = function () { res(null); }; });
+    }).catch(function () { return null; });
+  }
+
+  CV.dirHandle = null;
+  CV.loadDirHandle = function () {
+    return idbGet('exportDir').then(function (h) { CV.dirHandle = h || null; return h; });
+  };
+  CV.pickDirHandle = function () {
+    if (!window.showDirectoryPicker) return Promise.reject(new Error('这个浏览器不支持选目录（换 Chrome / Edge 即可）'));
+    return window.showDirectoryPicker({ mode: 'readwrite', id: 'cover-export' }).then(function (h) {
+      CV.dirHandle = h;
+      return idbSet('exportDir', h).then(function () { return h; });
+    });
+  };
+  CV.dirName = function () { return CV.dirHandle ? CV.dirHandle.name : ''; };
+
+  /* 有句柄写目录，没有就走浏览器下载（= 浏览器的下载目录） */
+  CV.saveStatic = function (blob, filename) {
+    function viaAnchor() {
+      var a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = filename;
+      document.body.appendChild(a); a.click();
+      setTimeout(function () { URL.revokeObjectURL(a.href); a.remove(); }, 4000);
+      return { ok: true, dir: '浏览器下载目录', name: filename };
+    }
+    var h = CV.dirHandle;
+    if (!h) return Promise.resolve(viaAnchor());
+    var need = h.queryPermission ? h.queryPermission({ mode: 'readwrite' }) : Promise.resolve('granted');
+    return need.then(function (p) {
+      if (p === 'granted') return p;
+      return h.requestPermission ? h.requestPermission({ mode: 'readwrite' }) : p;
+    }).then(function (p) {
+      if (p !== 'granted') return viaAnchor();
+      return h.getFileHandle(filename, { create: true }).then(function (fh) {
+        return fh.createWritable().then(function (w) { return w.write(blob); }).then(function (w) { return w.close(); });
+      }).then(function () { return { ok: true, dir: h.name, name: filename, written: true }; })
+        .catch(function () { return viaAnchor(); });
+    }).catch(function () { return viaAnchor(); });
+  };
+})();
+
+
 /* ==== panels.js ==== */
 /* ==========================================================================
    面板层：内容表单 / 风格库 / 图标库 / 属性检查器 / 图层 / AI 生成
@@ -7293,38 +7545,61 @@ Promise.all([
     head.appendChild(el('span', 'group-t', '导出目录'));
     box.appendChild(head);
 
+    var isLocal = App.settingsState === 'local';
     var inp = document.createElement('input');
     inp.className = 'input';
-    inp.placeholder = '默认：下载文件夹（C:\Users\…\Downloads）';
-    inp.value = (App.settings && App.settings.exportDir) || '';
-    inp.addEventListener('change', function () { App.setExportDir(inp.value.trim()); });
-    inp.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    inp.placeholder = isLocal ? '默认：下载文件夹' : '浏览器下载目录（或点右边按钮选一个文件夹）';
+    inp.value = isLocal ? ((App.settings && App.settings.exportDir) || '')
+      : ((window.CV && CV.dirName && CV.dirName()) || '');
+    inp.readOnly = !isLocal;
+    inp.addEventListener('change', function () { if (isLocal) App.setExportDir(inp.value.trim()); });
+    inp.addEventListener('keydown', function (ev) { ev.stopPropagation(); });
 
     var row = el('div', 'row');
     row.style.cssText = 'display:flex;gap:6px;margin-top:6px;flex-wrap:wrap';
-    var pick = el('button', 'btn sm', '选择文件夹…');
-    pick.type = 'button';
-    pick.addEventListener('click', function () { App.pickExportDir(); });
-    var open = el('button', 'btn sm', '打开该目录');
-    open.type = 'button';
-    open.addEventListener('click', function () { App.revealExport(App.settings && App.settings.exportDir); });
-    var reset = el('button', 'btn sm', '用下载文件夹');
-    reset.type = 'button';
-    reset.title = '恢复成系统下载目录';
-    reset.addEventListener('click', function () {
-      App.setExportDir(App.defaultExportDir || App.settings.exportDir).then(function () { buildExportDirCtl(); });
-    });
-    row.appendChild(pick); row.appendChild(open); row.appendChild(reset);
+
+    if (isLocal) {
+      var pick = el('button', 'btn sm', '选择文件夹…');
+      pick.type = 'button';
+      pick.addEventListener('click', function () { App.pickExportDir(); });
+      var open = el('button', 'btn sm', '打开该目录');
+      open.type = 'button';
+      open.addEventListener('click', function () { App.revealExport(App.settings && App.settings.exportDir); });
+      var reset = el('button', 'btn sm', '用下载文件夹');
+      reset.type = 'button';
+      reset.title = '恢复成系统下载目录';
+      reset.addEventListener('click', function () {
+        App.setExportDir(App.defaultExportDir || App.settings.exportDir).then(function () { buildExportDirCtl(); });
+      });
+      row.appendChild(pick); row.appendChild(open); row.appendChild(reset);
+    } else {
+      var pick2 = el('button', 'btn sm', '选择文件夹…');
+      pick2.type = 'button';
+      pick2.title = '浏览器会记住这个目录，下次直接写进去';
+      pick2.addEventListener('click', function () {
+        if (!window.CV || !CV.pickDirHandle) { App.toast('这个浏览器不支持选目录，换 Chrome / Edge', 'err'); return; }
+        CV.pickDirHandle().then(function (h) { App.toast('导出目录 = ' + h.name, 'ok'); buildExportDirCtl(); })
+          .catch(function (err) { if (err && err.name !== 'AbortError') App.toast('选择目录失败：' + err.message, 'err'); });
+      });
+      var reset2 = el('button', 'btn sm', '用浏览器下载目录');
+      reset2.type = 'button';
+      reset2.addEventListener('click', function () {
+        if (window.CV) CV.dirHandle = null;
+        try { indexedDB.deleteDatabase('cover-fs'); } catch (err) { }
+        buildExportDirCtl();
+      });
+      row.appendChild(pick2); row.appendChild(reset2);
+    }
     box.appendChild(row);
-    box.appendChild(rowField('路径', inp, App.settingsState === 'static'
-      ? '静态托管模式：导出走浏览器下载目录，这里只做提示'
-      : '出图会直接写进这个文件夹（同名不覆盖，自动加 -2）'));
+    box.appendChild(rowField('路径', inp, isLocal
+      ? '出图会直接写进这个文件夹（同名不覆盖，自动加 -2）'
+      : '静态托管：在浏览器里出 PNG；没选目录就进浏览器下载目录，选了就写进那个文件夹'));
 
     var note = $('#exportNote');
     if (note) {
-      note.innerHTML = App.settingsState === 'local'
+      note.innerHTML = isLocal
         ? '出图由本地 Playwright 生成 PNG，直接写进上面的目录；完成后可点「打开该目录」。'
-        : '当前是静态托管：出图会交给浏览器下载（目录由浏览器决定）。想直接落盘请本地运行 <b>node tools/serve.mjs</b>。';
+        : '当前是静态托管：点「出图」会在浏览器里直接生成 PNG 并保存，目录见上。';
     }
   }
   function showShot(url, info) {
@@ -9811,13 +10086,35 @@ Promise.all([
     }).catch(function (err) {
       App.locked = false;
       if (err.message === 'no-render-api') {
-        App.toast('静态托管模式：已改为导出 JSON（本地跑工具可出图）', 'ok');
-        App.exportJson();
+        /* 静态托管：在浏览器里直接栅格化出 PNG（不再退化成 JSON） */
+        App.exportPngStatic(scale);
       } else {
         App.toast('出图失败：' + err.message, 'err');
       }
     });
   };
+  /* 浏览器端出图：静态托管（Pages）也能拿到 PNG，直接进下载目录或用户选的目录 */
+  App.exportPngStatic = function (scale) {
+    scale = scale || 2;
+    if (!window.CV || !CV.exportStatic) { App.toast('浏览器端出图不可用', 'err'); App.locked = false; return; }
+    App.toast('正在浏览器里出图…（首次要加载字体，约 1–3 秒）', 'wait');
+    CV.exportStatic(scale).then(function (blob) {
+      var name = (App.slug ? App.slug() : 'cover') + '@' + scale + 'x.png';
+      return CV.saveStatic(blob, name);
+    }).then(function (r) {
+      App.locked = false;
+      if (!r || !r.ok) { App.toast('出图失败', 'err'); return; }
+      var url = URL.createObjectURL(new Blob([], { type: 'image/png' }));
+      App.lastExport = { ok: true, name: r.name, dir: r.dir, size: Math.round(App.doc.w * scale) + '×' + Math.round(App.doc.h * scale), bytes: 0, path: '' };
+      App.toast('已保存 ' + r.name + ' → ' + r.dir, 'ok');
+      if (window.Panels && Panels.showShot) Panels.showShot('', { name: r.name, dir: r.dir, size: App.lastExport.size });
+    }).catch(function (e) {
+      App.locked = false;
+      App.toast('出图失败：' + e.message + '（已退回导出 JSON）', 'err');
+      App.exportJson();
+    });
+  };
+
   /* 读图 -> 压到 1600px 宽 -> dataURL，避免 JSON 过大 */
   App.pickImage = function (file, asBg) {
     if (!file || !/^image\//.test(file.type)) { App.toast('请拖入图片文件', 'err'); return; }

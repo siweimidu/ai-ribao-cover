@@ -2427,38 +2427,61 @@
     head.appendChild(el('span', 'group-t', '导出目录'));
     box.appendChild(head);
 
+    var isLocal = App.settingsState === 'local';
     var inp = document.createElement('input');
     inp.className = 'input';
-    inp.placeholder = '默认：下载文件夹（C:\Users\…\Downloads）';
-    inp.value = (App.settings && App.settings.exportDir) || '';
-    inp.addEventListener('change', function () { App.setExportDir(inp.value.trim()); });
-    inp.addEventListener('keydown', function (e) { e.stopPropagation(); });
+    inp.placeholder = isLocal ? '默认：下载文件夹' : '浏览器下载目录（或点右边按钮选一个文件夹）';
+    inp.value = isLocal ? ((App.settings && App.settings.exportDir) || '')
+      : ((window.CV && CV.dirName && CV.dirName()) || '');
+    inp.readOnly = !isLocal;
+    inp.addEventListener('change', function () { if (isLocal) App.setExportDir(inp.value.trim()); });
+    inp.addEventListener('keydown', function (ev) { ev.stopPropagation(); });
 
     var row = el('div', 'row');
     row.style.cssText = 'display:flex;gap:6px;margin-top:6px;flex-wrap:wrap';
-    var pick = el('button', 'btn sm', '选择文件夹…');
-    pick.type = 'button';
-    pick.addEventListener('click', function () { App.pickExportDir(); });
-    var open = el('button', 'btn sm', '打开该目录');
-    open.type = 'button';
-    open.addEventListener('click', function () { App.revealExport(App.settings && App.settings.exportDir); });
-    var reset = el('button', 'btn sm', '用下载文件夹');
-    reset.type = 'button';
-    reset.title = '恢复成系统下载目录';
-    reset.addEventListener('click', function () {
-      App.setExportDir(App.defaultExportDir || App.settings.exportDir).then(function () { buildExportDirCtl(); });
-    });
-    row.appendChild(pick); row.appendChild(open); row.appendChild(reset);
+
+    if (isLocal) {
+      var pick = el('button', 'btn sm', '选择文件夹…');
+      pick.type = 'button';
+      pick.addEventListener('click', function () { App.pickExportDir(); });
+      var open = el('button', 'btn sm', '打开该目录');
+      open.type = 'button';
+      open.addEventListener('click', function () { App.revealExport(App.settings && App.settings.exportDir); });
+      var reset = el('button', 'btn sm', '用下载文件夹');
+      reset.type = 'button';
+      reset.title = '恢复成系统下载目录';
+      reset.addEventListener('click', function () {
+        App.setExportDir(App.defaultExportDir || App.settings.exportDir).then(function () { buildExportDirCtl(); });
+      });
+      row.appendChild(pick); row.appendChild(open); row.appendChild(reset);
+    } else {
+      var pick2 = el('button', 'btn sm', '选择文件夹…');
+      pick2.type = 'button';
+      pick2.title = '浏览器会记住这个目录，下次直接写进去';
+      pick2.addEventListener('click', function () {
+        if (!window.CV || !CV.pickDirHandle) { App.toast('这个浏览器不支持选目录，换 Chrome / Edge', 'err'); return; }
+        CV.pickDirHandle().then(function (h) { App.toast('导出目录 = ' + h.name, 'ok'); buildExportDirCtl(); })
+          .catch(function (err) { if (err && err.name !== 'AbortError') App.toast('选择目录失败：' + err.message, 'err'); });
+      });
+      var reset2 = el('button', 'btn sm', '用浏览器下载目录');
+      reset2.type = 'button';
+      reset2.addEventListener('click', function () {
+        if (window.CV) CV.dirHandle = null;
+        try { indexedDB.deleteDatabase('cover-fs'); } catch (err) { }
+        buildExportDirCtl();
+      });
+      row.appendChild(pick2); row.appendChild(reset2);
+    }
     box.appendChild(row);
-    box.appendChild(rowField('路径', inp, App.settingsState === 'static'
-      ? '静态托管模式：导出走浏览器下载目录，这里只做提示'
-      : '出图会直接写进这个文件夹（同名不覆盖，自动加 -2）'));
+    box.appendChild(rowField('路径', inp, isLocal
+      ? '出图会直接写进这个文件夹（同名不覆盖，自动加 -2）'
+      : '静态托管：在浏览器里出 PNG；没选目录就进浏览器下载目录，选了就写进那个文件夹'));
 
     var note = $('#exportNote');
     if (note) {
-      note.innerHTML = App.settingsState === 'local'
+      note.innerHTML = isLocal
         ? '出图由本地 Playwright 生成 PNG，直接写进上面的目录；完成后可点「打开该目录」。'
-        : '当前是静态托管：出图会交给浏览器下载（目录由浏览器决定）。想直接落盘请本地运行 <b>node tools/serve.mjs</b>。';
+        : '当前是静态托管：点「出图」会在浏览器里直接生成 PNG 并保存，目录见上。';
     }
   }
   function showShot(url, info) {
