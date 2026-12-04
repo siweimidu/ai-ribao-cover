@@ -179,6 +179,27 @@ function splitTwo(s){
   return cut2(bCut > 0 ? bCut : mid);
 }
 
+/* swiss 的行距后置处理：元素已在文档里时才能量到真实位置 */
+function applySwissLineH(stageEl, lH) {
+  if (!stageEl || !(lH > 0) || lH === 1) return false;
+  const brand = stageEl.querySelector('.swiss-brand');
+  const list = ['.swiss-product', '.swiss-rule', '.swiss-kicker'].map(s => stageEl.querySelector(s));
+  if (!brand || !list[0]) return false;
+  const sr = stageEl.getBoundingClientRect();
+  const k = (stageEl.offsetWidth ? sr.width / stageEl.offsetWidth : 1) || 1;
+  const localTop = e => (e.getBoundingClientRect().top - sr.top) / k;
+  const bTop = localTop(brand);
+  list.forEach(e => {
+    if (!e) return;
+    const cur = parseFloat(getComputedStyle(e).top);
+    const d = localTop(e) - bTop;
+    if (!isFinite(cur) || !isFinite(d)) return;
+    e.style.top = (cur + d * (lH - 1)) + 'px';
+  });
+  return true;
+}
+if (typeof window !== 'undefined') window.applySwissLineH = applySwissLineH;
+
 const RATIO_SIZES = { '169': [1920, 1080], '916': [1080, 1920], '43': [1440, 1080], '11': [1080, 1080], '34': [1080, 1440], '1610': [1920, 1200], '67': [1080, 1260] };
 
 function renderCover(data){
@@ -236,6 +257,7 @@ function renderCover(data){
   const mast = document.createElementNS('http://www.w3.org/2000/svg','svg');
   mast.setAttribute('class','masthead');
   mast.setAttribute('width','1500'); mast.setAttribute('height','210'); mast.setAttribute('viewBox','0 0 1500 210');
+  const lineH = Number(data.lineH) > 0 ? Number(data.lineH) : 1;
   const headTxt = data.header || ('AI日报 | ' + data.issue);
   const isVertical = ratio === '916';
   const is43 = ratio === '43';
@@ -278,12 +300,16 @@ function renderCover(data){
     let lines = (data.titleLines || [data.title || '']).slice();
     const maxW = isVertical ? 930 : is43 ? 720 : is11 ? 960 : (is34 || is67) ? 900 : 1160;
     const base = isVertical ? 210 : is43 ? 220 : is11 ? 190 : (is34 || is67) ? 200 : 270;
-    const gapK = 1.02;
+    /* 行距：1 = 真源；用户可在面板里调（写进 data.lineH）
+       注意：定字号只按真源行距 1.02 算，行距只影响行与行的步进，两者不互相抵消 */
+    const gapK0 = 1.02;
+    const lineH = Number(data.lineH) > 0 ? Number(data.lineH) : 1;
+    const gapK = gapK0 * lineH;
     const maxBlock = isVertical ? 900 : is43 ? 600 : is11 ? 380 : is34 ? 500 : is67 ? 460 : 580;
     const calcTitleSize = (arr) => {
       let s = base;
       arr.forEach(l => { s = Math.min(s, fitSize(l, maxW, base)); });
-      return Math.min(s, maxBlock / (arr.length * gapK));
+      return Math.min(s, maxBlock / (arr.length * gapK0));
     };
     let size = calcTitleSize(lines);
     /* 两行被压得太小时，允许把最长的一行拆成两行，变成 3 行大字。 */
@@ -296,7 +322,7 @@ function renderCover(data){
         size = calcTitleSize(lines);
       }
     }
-    const totalH = lines.length * size * gapK;
+    const totalH = lines.length * size * gapK;   /* lineH=1 时与真源逐像素一致 */
     const top = (isVertical ? 1380 : is43 ? 560 : is11 ? 780 : is34 ? 1080 : is67 ? 970 : is1610 ? 620 : 570) - totalH / 2;
     const titleW = isVertical ? 960 : is43 ? 780 : is11 ? 1000 : (is34 || is67) ? 940 : 1050;
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -329,7 +355,7 @@ function renderCover(data){
       wrap: 'never',     // never：按用户给的行照排（默认）| auto：装不下时自动折两行 | always
       plate: 'none'      // 默认不加衬底；可选 paper|white|ink|mist|sepia 或 #rrggbb
     }, data.tune || {});
-    const gapK = T.gapK;
+    const gapK = T.gapK * (Number(data.lineH) > 0 ? Number(data.lineH) : 1);
     const iconSize = Math.round(Math.min(ch * T.iconH, cw * T.iconMaxW));
     const iconX = Math.round(cw * T.leftFrac);
     const textLeft = Math.round(iconX + iconSize + cw * T.gapFrac);
@@ -388,9 +414,10 @@ function renderCover(data){
     }
     sides.forEach((sd, i) => { sd.final = (pick & (1 << i)) ? sd.bal : sd.lines; });
     const nMax = Math.max.apply(null, sides.map(sd => sd.final.length));
+    /* 定字号按真源行距（T.gapK）算，真正的行距只在这里之后的排版上生效 */
     let size = Math.min(
       textW / Math.max.apply(null, sides.map(sd => blockPer(sd.final))),
-      (bandH * .96) / ((nMax - 1) * gapK + 1.0)
+      (bandH * .96) / ((nMax - 1) * T.gapK + 1.0)
     );
     size = Math.max(40, Math.floor(size));
     if (T.maxSize) size = Math.max(40, Math.min(size, T.maxSize));
@@ -510,6 +537,10 @@ function renderCover(data){
     kick.textContent = data.kicker || 'AI 日报 · 新鲜事第一时间';
     stage.appendChild(kick);
     window.__last.brandSize = Math.round(bsize); window.__last.productSize = Math.round(psize);
+
+    /* 行距位移必须等元素进了文档再量（游离节点上 getComputedStyle/rect 都是 0），
+       所以这里只记一下，挂载后由 applySwissLineH() 统一处理 */
+    if (lineH !== 1) stage.__pendingLineH = lineH;
 
     const grid = buildIconPattern(iconItems, ratio);
     stage.appendChild(grid);

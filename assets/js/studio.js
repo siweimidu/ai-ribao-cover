@@ -404,7 +404,8 @@
     return function () {
       if (q) return;
       q = true;
-      requestAnimationFrame(function () { q = false; App.apply(); });
+      /* quiet：打字时只重画画布，不重建左右面板（否则输入框被换掉、必须重新点一次） */
+      requestAnimationFrame(function () { q = false; App.apply({ quiet: true }); });
     };
   })();
 
@@ -1725,6 +1726,58 @@
     });
   };
 
+  /* ---------------- 导出目录设置 ---------------- */
+  App.settings = App.settings || { exportDir: '' };
+  App.settingsState = 'idle';           /* idle | local | static */
+  App.loadSettings = function () {
+    return fetch('api/settings').then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) {
+        App.settings = j.settings || App.settings;
+        App.settingsState = 'local';
+        App.defaultExportDir = j.defaultDir || '';
+        try { localStorage.setItem('cover-export-dir', App.settings.exportDir || ''); } catch (e) { }
+      }
+      if (App.onSettings) App.onSettings();
+      return App.settings;
+    }).catch(function () {
+      App.settingsState = 'static';
+      try { App.settings.exportDir = localStorage.getItem('cover-export-dir') || ''; } catch (e) { }
+      if (App.onSettings) App.onSettings();
+      return App.settings;
+    });
+  };
+  App.setExportDir = function (dir) {
+    if (App.settingsState !== 'local') {
+      App.settings.exportDir = dir || '';
+      try { localStorage.setItem('cover-export-dir', App.settings.exportDir); } catch (e) { }
+      if (App.onSettings) App.onSettings();
+      return Promise.resolve(App.settings);
+    }
+    return fetch('api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exportDir: dir }) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { App.toast('目录不可用：' + (j.error || dir), 'err'); return App.settings; }
+      App.settings = j.settings;
+      App.toast('导出目录已改为 ' + App.settings.exportDir, 'ok');
+      if (App.onSettings) App.onSettings();
+      return App.settings;
+    }).catch(function (e) { App.toast('保存目录失败：' + e.message, 'err'); return App.settings; });
+  };
+  App.pickExportDir = function () {
+    if (App.settingsState !== 'local') { App.toast('静态托管模式：请用浏览器下载目录（设置里可直接填路径）', ''); return Promise.resolve(); }
+    App.toast('请在弹出的窗口里选一个文件夹…', 'wait');
+    return fetch('api/pick-dir', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { App.toast(j.canceled ? '已取消' : '没选到目录', ''); return; }
+      App.settings = j.settings;
+      App.toast('导出目录 = ' + App.settings.exportDir, 'ok');
+      if (App.onSettings) App.onSettings();
+    }).catch(function (e) { App.toast('选择目录失败：' + e.message, 'err'); });
+  };
+  App.revealExport = function (path) {
+    if (!path) return;
+    fetch('api/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: path }) })
+      .catch(function () { App.toast('打开文件夹失败（静态托管不支持）', 'err'); });
+  };
+
   App.exportPng = function (scale) {
     scale = scale || 2;
     if (App.locked) return;
@@ -1733,14 +1786,15 @@
     fetch('api/render', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ doc: App.doc, name: App.slug(), scale: scale })
+      body: JSON.stringify({ doc: App.doc, name: App.slug(), scale: scale, dir: App.settings.exportDir || undefined })
     }).then(function (r) {
       if (r.status === 404 || (r.headers.get('content-type') || '').indexOf('json') < 0) throw new Error('no-render-api');
       return r.json();
     }).then(function (j) {
       App.locked = false;
       if (j.ok) {
-        App.toast('已出图 ' + j.name, 'ok', j.size);
+        App.lastExport = j;
+        App.toast('已保存 ' + j.name + ' → ' + (j.dir || ''), 'ok', j.size);
         if (window.Panels) Panels.showShot(j.url + '?t=' + Date.now(), j);
       } else {
         App.toast('出图失败：' + (j.error || '未知'), 'err');

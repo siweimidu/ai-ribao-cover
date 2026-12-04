@@ -109,7 +109,9 @@
           <button data-scale="3">3×</button>
         </div>
       </div>
-      <div class="note">出图由本地 Playwright 在磁盘生成 PNG，路径固定为 <b>out/</b>，可直接拖进剪辑软件。</div>
+      <div class="group" id="exportDirGroup"></div>
+      <div class="note" id="exportNote">出图由本地 Playwright 在磁盘生成 PNG，直接落到上面这个目录。</div>
+      <div id="shotResult"></div>
     </div>
   </aside>
 </div>
@@ -117,6 +119,6 @@
 <div class="toasts" id="toasts"></div>
 <div class="mask" id="mask"><div class="modal" id="modal"></div></div>
 
-<script defer src="assets/js/bundle.js?v=f83"></script>
+<script defer src="assets/js/bundle.js?v=f86"></script>
 </body>
 </html>

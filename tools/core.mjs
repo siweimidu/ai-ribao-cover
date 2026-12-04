@@ -6,6 +6,24 @@ import { fileURLToPath, pathToFileURL } from 'node:url';
 
 export const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..');
 export const OUT = path.join(ROOT, 'out');
+
+/* ---- 用户设置（目前只有导出目录）：studio.settings.json ---- */
+export const SETTINGS_FILE = path.join(ROOT, 'studio.settings.json');
+export function defaultExportDir() {
+  const home = process.env.USERPROFILE || process.env.HOME || ROOT;
+  return path.join(home, 'Downloads');
+}
+export function readSettings() {
+  let s = {};
+  try { if (fs.existsSync(SETTINGS_FILE)) s = JSON.parse(fs.readFileSync(SETTINGS_FILE, 'utf8')); } catch (e) { }
+  if (!s.exportDir) s.exportDir = defaultExportDir();
+  return s;
+}
+export function writeSettings(patch) {
+  const s = Object.assign(readSettings(), patch || {});
+  fs.writeFileSync(SETTINGS_FILE, JSON.stringify(s, null, 2), 'utf8');
+  return s;
+}
 export const TMP = path.join(ROOT, 'out', '_tmp');
 
 const CHROME_HELPER = process.env.COVER_CHROME_HELPER
@@ -117,12 +135,26 @@ export async function closeBrowser() {
   browserPromise = null;
 }
 
-export async function renderDoc(doc, outName, scale, baseUrl) {
+export async function renderDoc(doc, outName, scale, baseUrl, outDir) {
   ensureDirs();
   const name = String(outName || 'cover').replace(/[\\/:*?"<>|\s]+/g, '_');
   const tmpJson = path.join(TMP, name + '.json');
   fs.writeFileSync(tmpJson, JSON.stringify(doc), 'utf8');
-  const outPng = path.join(OUT, name + '.png');
+  /* 导出目录：请求里指定的 > settings.exportDir > 项目 out/（保证目录一定存在） */
+  let dir = outDir || readSettings().exportDir || OUT;
+  if (!path.isAbsolute(String(dir))) dir = OUT;
+  try { if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true }); } catch (e) { dir = OUT; }
+  let outPng = path.join(dir, name + '.png');
+  /* 同名文件不覆盖：cover.png → cover-2.png … */
+  if (fs.existsSync(outPng)) {
+    const stem = name;
+    for (let i = 2; i < 100; i++) {
+      const cand = path.join(dir, stem + '-' + i + '.png');
+      if (!fs.existsSync(cand)) { outPng = cand; break; }
+    }
+  }
+  /* 预览仍从项目 out/ 读：写入后再复制一份过去（静态托管也能看预览） */
+  const previewPath = path.join(OUT, path.basename(outPng));
   const rel = '/out/_tmp/' + encodeURIComponent(name + '.json');
   const url = baseUrl + '/render.html?doc=' + encodeURIComponent(rel);
 
@@ -152,8 +184,10 @@ export async function renderDoc(doc, outName, scale, baseUrl) {
     await page.close();
   }
   const st = fs.statSync(outPng);
+  try { fs.copyFileSync(outPng, previewPath); } catch (e) { }
   return {
-    ok: true, name: name + '.png', path: outPng, url: '/out/' + encodeURIComponent(name + '.png'),
+    ok: true, name: path.basename(outPng), path: outPng, dir: dir,
+    url: '/out/' + encodeURIComponent(path.basename(outPng)),
     size: doc.w * (scale || 2) + '×' + doc.h * (scale || 2), bytes: st.size
   };
 }

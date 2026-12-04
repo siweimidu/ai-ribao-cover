@@ -117,7 +117,7 @@
       ],
       iconCount: '',
       bg: DEFAULT_BG[layout] || '17-skeuomorphism',
-      tone: '', gradientTone: '', off: {}, bgOpacity: 1
+      tone: '', gradientTone: '', off: {}, bgOpacity: 1, lineH: 1
     };
     /* duo：上下两组「大图标 + 标题」，每组 2–3 行；tune 是版式参数（图标大小/行距/描边） */
     if (layout === 'duo') {
@@ -129,7 +129,7 @@
   };
 
   var CARRY = ['title', 'brand', 'product', 'kicker', 'date', 'issue', 'header', 'icon', 'heroIcon',
-    'tone', 'gradientTone', 'bg', 'bgOpacity', '__bgData', 'icons', 'iconCount', 'off', 'id', 'a', 'b', 'tune'];
+    'tone', 'gradientTone', 'bg', 'bgOpacity', 'lineH', '__bgData', 'icons', 'iconCount', 'off', 'id', 'a', 'b', 'tune'];
   /* 每种版式有哪些可位移的块：换版式时把不存在的清掉，免得残留一份看不见的偏移 */
   var BADGE_KEYS = ['badge0', 'badge1', 'badge2', 'badge3', 'badge4', 'badge5', 'badge6', 'badge7', 'badge8'];
   CV.SK_KEYS_OF = {
@@ -215,6 +215,7 @@
       kicker: sk.kicker
     };
     if (sk.bgOpacity != null && sk.bgOpacity !== '') d.bgOpacity = Math.max(0, Math.min(1, Number(sk.bgOpacity)));
+    if (sk.lineH != null && sk.lineH !== '') d.lineH = Math.max(.5, Math.min(2.4, Number(sk.lineH)));
     if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) d.iconCount = Number(sk.iconCount);
     /* duo：两组各自一个图标 + 2–3 行标题；字段缺失时用主标题拆成上下两半兜底 */
     if (d.layout === 'duo') {
@@ -453,6 +454,8 @@
       var SWc = st.offsetWidth || 1080, SHc = st.offsetHeight || 1080;
       var lx = (rr.left - sr.left) / kk2, ly = (rr.top - sr.top) / kk2;
       var lw = rr.width / kk2, lh = rr.height / kk2;
+      /* 有快照尺寸就以快照为准：定位与宽度必须同一套数，否则居中会偏 */
+      if (c.w && c.h) { lw = c.w; lh = c.h; }
       box.style.cssText = 'position:absolute;z-index:24;cursor:move;overflow:visible;' +
         /* 逐个往下错开「自身高度 + 12px」，加多个不会叠成一坨 */
         /* 新增的元素默认落在画布正中；加多个时按 18px 阶梯错开，拖动后以位移为准 */
@@ -460,6 +463,33 @@
         'top:' + Math.round((SHc - lh) / 2 + i * 18 + off.y) + 'px;' +
         'width:' + Math.round(lw) + 'px;height:' + Math.round(lh) + 'px;';
       var cp;
+      /* 有快照就用快照（内容冻结在创建那一刻），没有再退回「当场复制源块」 */
+      if (c.html) {
+        var holder0 = document.createElement('div');
+        holder0.innerHTML = c.html;
+        cp = holder0.firstElementChild;
+        if (cp) {
+          cp.removeAttribute('data-sk');
+          cp.style.position = 'absolute'; cp.style.left = '0'; cp.style.top = '0';
+          if (!c.svg) {
+            /* 依赖祖先选择器才生效的底色/边框兜一层：把源元素的真实计算样式烘进来 */
+            var cs0 = getComputedStyle(src);
+            var SNAP0 = ['background', 'backgroundColor', 'backgroundImage', 'backgroundSize', 'backgroundPosition',
+              'border', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft', 'borderColor', 'borderWidth', 'borderStyle',
+              'borderRadius', 'boxShadow', 'padding', 'color', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing',
+              'lineHeight', 'textShadow', 'textAlign', 'opacity'];
+            SNAP0.forEach(function (k) { var v = cs0[k]; if (v && k !== 'background') { try { cp.style[k] = v; } catch (e) { } } });
+          }
+          if (c.w && c.h) { box.style.width = c.w + 'px'; box.style.height = c.h + 'px'; }
+        }
+        if (cp && cp.querySelectorAll) {
+          [].forEach.call(cp.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+        }
+        cp && cp.removeAttribute && cp.removeAttribute('data-sk');
+        if (cp && c.text != null) setNodeText(cp, c.text);
+        if (cp) { box.appendChild(cp); st.appendChild(box); }
+        return;
+      }
       if (src.tagName.toLowerCase() === 'svg') {
         /* SVG 整棵克隆：类名/属性都保留，白色描边光晕、字重、字距全部随原规则生效 */
         cp = src.cloneNode(true);
@@ -496,6 +526,10 @@
     });
   }
     materializeClones(st, sk);
+    /* swiss 行距：必须在挂到文档之后再量位置（游离节点量出来是 0） */
+    if ((sk.layout || 'press') === 'swiss' && window.applySwissLineH && st.__pendingLineH) {
+      window.applySwissLineH(st, st.__pendingLineH);
+    }
 
     /* 字体晚到的话，量出来的字号是错的：就绪后按同一份 doc 再排一次 */
     if (!fontsDone) ensureFonts(function () {
@@ -562,7 +596,19 @@
     sk.clones = sk.clones || [];
     if (sk.clones.length >= 40) { App.toast('已经加到 40 个了，先删几个吧', 'err'); return; }
     CV.__cloneSeq = (CV.__cloneSeq || 0) + 1;
-    sk.clones.push({ id: 'c' + CV.__cloneSeq + '_' + Math.floor(Math.random() * 1e4), key: key });
+    /* 关键：克隆「当时的」内容与尺寸存进记录里，之后源块怎么改都不再影响它 —— 两块完全独立 */
+    var rec = { id: 'c' + CV.__cloneSeq + '_' + Math.floor(Math.random() * 1e4), key: key };
+    var srcEl = CV.skillEl(key);
+    var stg = document.querySelector('.cv-skill');
+    if (srcEl && stg) {
+      var kk = (stg.offsetWidth ? stg.getBoundingClientRect().width / stg.offsetWidth : 1) || 1;
+      var rr = srcEl.getBoundingClientRect();
+      rec.w = Math.round(rr.width / kk);
+      rec.h = Math.round(rr.height / kk);
+      rec.svg = srcEl.tagName.toLowerCase() === 'svg';
+      rec.html = srcEl.outerHTML;   /* 整个元素（保留 class / 属性），还原时尺寸与样式才不会塌 */
+    }
+    sk.clones.push(rec);
     App.apply(); App.commit();
     if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
     App.toast('已再加一个：' + (CV.SK_BLOCK_LABEL[key] || key), 'ok');

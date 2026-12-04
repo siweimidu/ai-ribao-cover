@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-02T12:19:40.282Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-03T17:59:47.282Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3059,7 +3059,7 @@ CV.SK = {
       ],
       iconCount: '',
       bg: DEFAULT_BG[layout] || '17-skeuomorphism',
-      tone: '', gradientTone: '', off: {}, bgOpacity: 1
+      tone: '', gradientTone: '', off: {}, bgOpacity: 1, lineH: 1
     };
     /* duo：上下两组「大图标 + 标题」，每组 2–3 行；tune 是版式参数（图标大小/行距/描边） */
     if (layout === 'duo') {
@@ -3071,7 +3071,7 @@ CV.SK = {
   };
 
   var CARRY = ['title', 'brand', 'product', 'kicker', 'date', 'issue', 'header', 'icon', 'heroIcon',
-    'tone', 'gradientTone', 'bg', 'bgOpacity', '__bgData', 'icons', 'iconCount', 'off', 'id', 'a', 'b', 'tune'];
+    'tone', 'gradientTone', 'bg', 'bgOpacity', 'lineH', '__bgData', 'icons', 'iconCount', 'off', 'id', 'a', 'b', 'tune'];
   /* 每种版式有哪些可位移的块：换版式时把不存在的清掉，免得残留一份看不见的偏移 */
   var BADGE_KEYS = ['badge0', 'badge1', 'badge2', 'badge3', 'badge4', 'badge5', 'badge6', 'badge7', 'badge8'];
   CV.SK_KEYS_OF = {
@@ -3157,6 +3157,7 @@ CV.SK = {
       kicker: sk.kicker
     };
     if (sk.bgOpacity != null && sk.bgOpacity !== '') d.bgOpacity = Math.max(0, Math.min(1, Number(sk.bgOpacity)));
+    if (sk.lineH != null && sk.lineH !== '') d.lineH = Math.max(.5, Math.min(2.4, Number(sk.lineH)));
     if (sk.iconCount !== '' && sk.iconCount !== undefined && sk.iconCount !== null) d.iconCount = Number(sk.iconCount);
     /* duo：两组各自一个图标 + 2–3 行标题；字段缺失时用主标题拆成上下两半兜底 */
     if (d.layout === 'duo') {
@@ -3395,6 +3396,8 @@ CV.SK = {
       var SWc = st.offsetWidth || 1080, SHc = st.offsetHeight || 1080;
       var lx = (rr.left - sr.left) / kk2, ly = (rr.top - sr.top) / kk2;
       var lw = rr.width / kk2, lh = rr.height / kk2;
+      /* 有快照尺寸就以快照为准：定位与宽度必须同一套数，否则居中会偏 */
+      if (c.w && c.h) { lw = c.w; lh = c.h; }
       box.style.cssText = 'position:absolute;z-index:24;cursor:move;overflow:visible;' +
         /* 逐个往下错开「自身高度 + 12px」，加多个不会叠成一坨 */
         /* 新增的元素默认落在画布正中；加多个时按 18px 阶梯错开，拖动后以位移为准 */
@@ -3402,6 +3405,33 @@ CV.SK = {
         'top:' + Math.round((SHc - lh) / 2 + i * 18 + off.y) + 'px;' +
         'width:' + Math.round(lw) + 'px;height:' + Math.round(lh) + 'px;';
       var cp;
+      /* 有快照就用快照（内容冻结在创建那一刻），没有再退回「当场复制源块」 */
+      if (c.html) {
+        var holder0 = document.createElement('div');
+        holder0.innerHTML = c.html;
+        cp = holder0.firstElementChild;
+        if (cp) {
+          cp.removeAttribute('data-sk');
+          cp.style.position = 'absolute'; cp.style.left = '0'; cp.style.top = '0';
+          if (!c.svg) {
+            /* 依赖祖先选择器才生效的底色/边框兜一层：把源元素的真实计算样式烘进来 */
+            var cs0 = getComputedStyle(src);
+            var SNAP0 = ['background', 'backgroundColor', 'backgroundImage', 'backgroundSize', 'backgroundPosition',
+              'border', 'borderTop', 'borderRight', 'borderBottom', 'borderLeft', 'borderColor', 'borderWidth', 'borderStyle',
+              'borderRadius', 'boxShadow', 'padding', 'color', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing',
+              'lineHeight', 'textShadow', 'textAlign', 'opacity'];
+            SNAP0.forEach(function (k) { var v = cs0[k]; if (v && k !== 'background') { try { cp.style[k] = v; } catch (e) { } } });
+          }
+          if (c.w && c.h) { box.style.width = c.w + 'px'; box.style.height = c.h + 'px'; }
+        }
+        if (cp && cp.querySelectorAll) {
+          [].forEach.call(cp.querySelectorAll('[id]'), function (n) { n.removeAttribute('id'); });
+        }
+        cp && cp.removeAttribute && cp.removeAttribute('data-sk');
+        if (cp && c.text != null) setNodeText(cp, c.text);
+        if (cp) { box.appendChild(cp); st.appendChild(box); }
+        return;
+      }
       if (src.tagName.toLowerCase() === 'svg') {
         /* SVG 整棵克隆：类名/属性都保留，白色描边光晕、字重、字距全部随原规则生效 */
         cp = src.cloneNode(true);
@@ -3438,6 +3468,10 @@ CV.SK = {
     });
   }
     materializeClones(st, sk);
+    /* swiss 行距：必须在挂到文档之后再量位置（游离节点量出来是 0） */
+    if ((sk.layout || 'press') === 'swiss' && window.applySwissLineH && st.__pendingLineH) {
+      window.applySwissLineH(st, st.__pendingLineH);
+    }
 
     /* 字体晚到的话，量出来的字号是错的：就绪后按同一份 doc 再排一次 */
     if (!fontsDone) ensureFonts(function () {
@@ -3504,7 +3538,19 @@ CV.SK = {
     sk.clones = sk.clones || [];
     if (sk.clones.length >= 40) { App.toast('已经加到 40 个了，先删几个吧', 'err'); return; }
     CV.__cloneSeq = (CV.__cloneSeq || 0) + 1;
-    sk.clones.push({ id: 'c' + CV.__cloneSeq + '_' + Math.floor(Math.random() * 1e4), key: key });
+    /* 关键：克隆「当时的」内容与尺寸存进记录里，之后源块怎么改都不再影响它 —— 两块完全独立 */
+    var rec = { id: 'c' + CV.__cloneSeq + '_' + Math.floor(Math.random() * 1e4), key: key };
+    var srcEl = CV.skillEl(key);
+    var stg = document.querySelector('.cv-skill');
+    if (srcEl && stg) {
+      var kk = (stg.offsetWidth ? stg.getBoundingClientRect().width / stg.offsetWidth : 1) || 1;
+      var rr = srcEl.getBoundingClientRect();
+      rec.w = Math.round(rr.width / kk);
+      rec.h = Math.round(rr.height / kk);
+      rec.svg = srcEl.tagName.toLowerCase() === 'svg';
+      rec.html = srcEl.outerHTML;   /* 整个元素（保留 class / 属性），还原时尺寸与样式才不会塌 */
+    }
+    sk.clones.push(rec);
     App.apply(); App.commit();
     if (window.Panels) { Panels.textDirty && Panels.textDirty(); Panels.syncText(); }
     App.toast('已再加一个：' + (CV.SK_BLOCK_LABEL[key] || key), 'ok');
@@ -4434,6 +4480,27 @@ function splitTwo(s){
   return cut2(bCut > 0 ? bCut : mid);
 }
 
+/* swiss 的行距后置处理：元素已在文档里时才能量到真实位置 */
+function applySwissLineH(stageEl, lH) {
+  if (!stageEl || !(lH > 0) || lH === 1) return false;
+  const brand = stageEl.querySelector('.swiss-brand');
+  const list = ['.swiss-product', '.swiss-rule', '.swiss-kicker'].map(s => stageEl.querySelector(s));
+  if (!brand || !list[0]) return false;
+  const sr = stageEl.getBoundingClientRect();
+  const k = (stageEl.offsetWidth ? sr.width / stageEl.offsetWidth : 1) || 1;
+  const localTop = e => (e.getBoundingClientRect().top - sr.top) / k;
+  const bTop = localTop(brand);
+  list.forEach(e => {
+    if (!e) return;
+    const cur = parseFloat(getComputedStyle(e).top);
+    const d = localTop(e) - bTop;
+    if (!isFinite(cur) || !isFinite(d)) return;
+    e.style.top = (cur + d * (lH - 1)) + 'px';
+  });
+  return true;
+}
+if (typeof window !== 'undefined') window.applySwissLineH = applySwissLineH;
+
 const RATIO_SIZES = { '169': [1920, 1080], '916': [1080, 1920], '43': [1440, 1080], '11': [1080, 1080], '34': [1080, 1440], '1610': [1920, 1200], '67': [1080, 1260] };
 
 function renderCover(data){
@@ -4491,6 +4558,7 @@ function renderCover(data){
   const mast = document.createElementNS('http://www.w3.org/2000/svg','svg');
   mast.setAttribute('class','masthead');
   mast.setAttribute('width','1500'); mast.setAttribute('height','210'); mast.setAttribute('viewBox','0 0 1500 210');
+  const lineH = Number(data.lineH) > 0 ? Number(data.lineH) : 1;
   const headTxt = data.header || ('AI日报 | ' + data.issue);
   const isVertical = ratio === '916';
   const is43 = ratio === '43';
@@ -4533,12 +4601,16 @@ function renderCover(data){
     let lines = (data.titleLines || [data.title || '']).slice();
     const maxW = isVertical ? 930 : is43 ? 720 : is11 ? 960 : (is34 || is67) ? 900 : 1160;
     const base = isVertical ? 210 : is43 ? 220 : is11 ? 190 : (is34 || is67) ? 200 : 270;
-    const gapK = 1.02;
+    /* 行距：1 = 真源；用户可在面板里调（写进 data.lineH）
+       注意：定字号只按真源行距 1.02 算，行距只影响行与行的步进，两者不互相抵消 */
+    const gapK0 = 1.02;
+    const lineH = Number(data.lineH) > 0 ? Number(data.lineH) : 1;
+    const gapK = gapK0 * lineH;
     const maxBlock = isVertical ? 900 : is43 ? 600 : is11 ? 380 : is34 ? 500 : is67 ? 460 : 580;
     const calcTitleSize = (arr) => {
       let s = base;
       arr.forEach(l => { s = Math.min(s, fitSize(l, maxW, base)); });
-      return Math.min(s, maxBlock / (arr.length * gapK));
+      return Math.min(s, maxBlock / (arr.length * gapK0));
     };
     let size = calcTitleSize(lines);
     /* 两行被压得太小时，允许把最长的一行拆成两行，变成 3 行大字。 */
@@ -4551,7 +4623,7 @@ function renderCover(data){
         size = calcTitleSize(lines);
       }
     }
-    const totalH = lines.length * size * gapK;
+    const totalH = lines.length * size * gapK;   /* lineH=1 时与真源逐像素一致 */
     const top = (isVertical ? 1380 : is43 ? 560 : is11 ? 780 : is34 ? 1080 : is67 ? 970 : is1610 ? 620 : 570) - totalH / 2;
     const titleW = isVertical ? 960 : is43 ? 780 : is11 ? 1000 : (is34 || is67) ? 940 : 1050;
     const svg = document.createElementNS('http://www.w3.org/2000/svg','svg');
@@ -4584,7 +4656,7 @@ function renderCover(data){
       wrap: 'never',     // never：按用户给的行照排（默认）| auto：装不下时自动折两行 | always
       plate: 'none'      // 默认不加衬底；可选 paper|white|ink|mist|sepia 或 #rrggbb
     }, data.tune || {});
-    const gapK = T.gapK;
+    const gapK = T.gapK * (Number(data.lineH) > 0 ? Number(data.lineH) : 1);
     const iconSize = Math.round(Math.min(ch * T.iconH, cw * T.iconMaxW));
     const iconX = Math.round(cw * T.leftFrac);
     const textLeft = Math.round(iconX + iconSize + cw * T.gapFrac);
@@ -4643,9 +4715,10 @@ function renderCover(data){
     }
     sides.forEach((sd, i) => { sd.final = (pick & (1 << i)) ? sd.bal : sd.lines; });
     const nMax = Math.max.apply(null, sides.map(sd => sd.final.length));
+    /* 定字号按真源行距（T.gapK）算，真正的行距只在这里之后的排版上生效 */
     let size = Math.min(
       textW / Math.max.apply(null, sides.map(sd => blockPer(sd.final))),
-      (bandH * .96) / ((nMax - 1) * gapK + 1.0)
+      (bandH * .96) / ((nMax - 1) * T.gapK + 1.0)
     );
     size = Math.max(40, Math.floor(size));
     if (T.maxSize) size = Math.max(40, Math.min(size, T.maxSize));
@@ -4766,6 +4839,10 @@ function renderCover(data){
     stage.appendChild(kick);
     window.__last.brandSize = Math.round(bsize); window.__last.productSize = Math.round(psize);
 
+    /* 行距位移必须等元素进了文档再量（游离节点上 getComputedStyle/rect 都是 0），
+       所以这里只记一下，挂载后由 applySwissLineH() 统一处理 */
+    if (lineH !== 1) stage.__pendingLineH = lineH;
+
     const grid = buildIconPattern(iconItems, ratio);
     stage.appendChild(grid);
   }
@@ -4806,6 +4883,8 @@ Promise.all([
   }
   function rowField(label, node, hint) {
     var f = el('div', 'field');
+    /* 记住控件身份：面板重建后按这个把焦点/光标放回去 */
+    if (node && node.dataset && !node.dataset.f) node.dataset.f = 'f:' + label;
     var lb = el('label');
     lb.appendChild(el('span', null, label));
     if (hint) lb.appendChild(el('span', 'hint', hint));
@@ -6542,7 +6621,7 @@ Promise.all([
       var b = el('button', 'sk-bg' + (sk.bg === name ? ' on' : ''));
       b.type = 'button';
       b.title = name;
-      b.style.backgroundImage = 'url(assets/backgrounds/' + name + '.png)';
+      b.style.backgroundImage = 'url(assets/backgrounds/thumbs/' + name + '.webp)';
       b.addEventListener('click', function () {
         CV.skSet('bg', name);
         App.commit();
@@ -6633,6 +6712,14 @@ Promise.all([
     ta.addEventListener('input', function () { CV.skSetDuo(side, ta.value); });
     ta.addEventListener('change', function () { App.commit(); });
     return ta;
+  }
+
+  /* 行距：press/swiss/duo 通用倍率，默认 100% = 真源 */
+  function lineHCtl(sk) {
+    var cur = (sk.lineH != null && sk.lineH !== '') ? Number(sk.lineH) : 1;
+    return slider(cur, .6, 2, .01, function (v) { put('lineH', v); },
+      function (v) { return Math.round(v * 100) + '%'; },
+      function (v) { App.commit(); });
   }
 
   /* 底纹浓度：写 doc.skill.bgOpacity（0.15–1），默认 1 = 原样 */
@@ -6790,7 +6877,7 @@ Promise.all([
         rowField('折行方式', duoTuneSeg(sk), '照排：你给几行就几行；自动：一行装不下才折两行'),
         rowField('图标大小', duoTuneCtl(sk, 'iconH', .18, .52, .01), '占画幅高度的比例 · 默认 34%'),
         rowField('图标最大宽', duoTuneCtl(sk, 'iconMaxW', .12, .40, .01), '防止长标题把图标挤扁 · 默认 24%'),
-        rowField('两组间距', duoTuneCtl(sk, 'gapK', .80, 2.40, .02), '上下两组之间留多少 · 默认 1.55'),
+        rowField('行距', lineHCtl(sk), '组内各行的距离 · 100% = 真源 · 也可只调这一组'),
         rowField('标题黑描边', duoTuneCtl(sk, 'strokeFront', 0, .40, .01), '黄字外侧的黑边 · 默认 16%'),
         rowField('外圈白描边', duoTuneCtl(sk, 'strokeHalo', 0, .30, .01), '黑边外侧的留白 · 默认 10%'),
         rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
@@ -6811,6 +6898,7 @@ Promise.all([
 
         rowField('底纹', bs, '10 张信息底纹 · 点缩略图即换'),
         rowField('底纹浓度', bgOpacityCtl(sk), '默认 100% · 嫌抢字可以调低'),
+        rowField('行距', lineHCtl(sk), '标题各行之间的距离 · 100% = 真源'),
         rowField('图标数量', iconCountCtl(sk), '拖滑块或点 − / + · 右键圆阵里的图标可单独删'),
         rowField('圆阵图标', iconSlots(sk), '点槽位 → 去左侧图标库点一个；右键删掉这一枚'),
         rowField('缩放（选中块）', scaleCtl(), '拖角也能缩放 · 双击标签复位'),
@@ -6829,12 +6917,32 @@ Promise.all([
   }
   function skBug(v) { return v == null ? '' : String(v); }
 
+  /* 面板重建时保住正在编辑的输入框：按 data-f 复原焦点与光标位置 */
+  function captureFocus(p) {
+    var a = document.activeElement;
+    if (!a || !p.contains(a) || !a.dataset || !a.dataset.f) return null;
+    var ins = (a.tagName === 'INPUT' || a.tagName === 'TEXTAREA');
+    return { f: a.dataset.f, s: ins ? a.selectionStart : null, e: ins ? a.selectionEnd : null, scroll: ins ? a.scrollTop : 0 };
+  }
+  function restoreFocus(p, st) {
+    if (!st) return false;
+    var n = p.querySelector('[data-f="' + String(st.f).replace(/"/g, '\\"') + '"]');
+    if (!n) return false;
+    n.focus();
+    try {
+      if (st.s != null && n.setSelectionRange) n.setSelectionRange(st.s, st.e == null ? st.s : st.e);
+      if (st.scroll) n.scrollTop = st.scroll;
+    } catch (e) { }
+    return true;
+  }
+
   function syncInspector() {
     setTimeout(function () { bindRangeFills(document); }, 0);
     var p = $('#paneProps');
     if (!p) return;
+    var keep = captureFocus(p);
     p.innerHTML = '';
-    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) { p.appendChild(skillPane()); return; }
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) { p.appendChild(skillPane()); if (keep) restoreFocus(p, keep); return; }
     var l = App.selLayer();
     if (!l) {
       p.appendChild(group('画布', [
@@ -6849,6 +6957,7 @@ Promise.all([
       clusterTools().forEach(function (g) { p.appendChild(g); });
       selectionTools({ rot: 0 }).forEach(function (g) { p.appendChild(g); });
       if (l && l.type === 'radar') radarTools(l).forEach(function (g) { p.appendChild(g); });
+      if (keep) restoreFocus(p, keep);
       return;
     }
     var patch = function (o) {
@@ -7150,9 +7259,52 @@ Promise.all([
     if (u) u.disabled = App.hi <= 0;
     if (r) r.disabled = App.hi >= App.hist.length - 1;
   }
+  /* ---------- 导出目录（写在「出图」页，本地 serve.mjs 存在 studio.settings.json） ---------- */
+  function buildExportDirCtl() {
+    var box = $('#exportDirGroup');
+    if (!box) return;
+    box.innerHTML = '';
+    var head = el('div', 'group-h');
+    head.appendChild(el('span', 'group-t', '导出目录'));
+    box.appendChild(head);
+
+    var inp = document.createElement('input');
+    inp.className = 'input';
+    inp.placeholder = '默认：下载文件夹（C:\Users\…\Downloads）';
+    inp.value = (App.settings && App.settings.exportDir) || '';
+    inp.addEventListener('change', function () { App.setExportDir(inp.value.trim()); });
+    inp.addEventListener('keydown', function (e) { e.stopPropagation(); });
+
+    var row = el('div', 'row');
+    row.style.cssText = 'display:flex;gap:6px;margin-top:6px;flex-wrap:wrap';
+    var pick = el('button', 'btn sm', '选择文件夹…');
+    pick.type = 'button';
+    pick.addEventListener('click', function () { App.pickExportDir(); });
+    var open = el('button', 'btn sm', '打开该目录');
+    open.type = 'button';
+    open.addEventListener('click', function () { App.revealExport(App.settings && App.settings.exportDir); });
+    var reset = el('button', 'btn sm', '用下载文件夹');
+    reset.type = 'button';
+    reset.title = '恢复成系统下载目录';
+    reset.addEventListener('click', function () {
+      App.setExportDir(App.defaultExportDir || App.settings.exportDir).then(function () { buildExportDirCtl(); });
+    });
+    row.appendChild(pick); row.appendChild(open); row.appendChild(reset);
+    box.appendChild(row);
+    box.appendChild(rowField('路径', inp, App.settingsState === 'static'
+      ? '静态托管模式：导出走浏览器下载目录，这里只做提示'
+      : '出图会直接写进这个文件夹（同名不覆盖，自动加 -2）'));
+
+    var note = $('#exportNote');
+    if (note) {
+      note.innerHTML = App.settingsState === 'local'
+        ? '出图由本地 Playwright 生成 PNG，直接写进上面的目录；完成后可点「打开该目录」。'
+        : '当前是静态托管：出图会交给浏览器下载（目录由浏览器决定）。想直接落盘请本地运行 <b>node tools/serve.mjs</b>。';
+    }
+  }
   function showShot(url, info) {
     shotURL = url;
-    var p = $('#paneShot');
+    var p = $('#shotResult') || $('#paneShot');
     p.innerHTML = '';
     var card = el('div', 'group');
     var img = document.createElement('img');
@@ -7163,6 +7315,18 @@ Promise.all([
       var kv1 = el('div', 'kv'); kv1.innerHTML = '<span class="k">文件</span><span class="v">' + CV.esc(info.name) + '</span>';
       var kv2 = el('div', 'kv'); kv2.innerHTML = '<span class="k">尺寸</span><span class="v">' + CV.esc(info.size || '') + '</span>';
       card.appendChild(kv1); card.appendChild(kv2);
+      if (info.path) {
+        var kv3 = el('div', 'kv');
+        kv3.innerHTML = '<span class="k">位置</span><span class="v" style="word-break:break-all">' + CV.esc(info.dir || info.path) + '</span>';
+        card.appendChild(kv3);
+        var brow = el('div', 'row');
+        brow.style.cssText = 'display:flex;gap:6px;margin-top:8px';
+        var bOpen = el('button', 'btn sm', '打开所在文件夹');
+        bOpen.type = 'button';
+        bOpen.addEventListener('click', function () { App.revealExport(info.path); });
+        brow.appendChild(bOpen);
+        card.appendChild(brow);
+      }
     }
     p.appendChild(card);
     switchTab('shot', true);
@@ -7478,6 +7642,8 @@ Promise.all([
   function init(app) {
     App = app;
     App.gdragging = false;
+    App.onSettings = buildExportDirCtl;
+    App.onExportDirChange = function () { buildExportDirCtl(); };
 
     $$('.panel.left .tab').forEach(function (t) {
       t.addEventListener('click', function () { switchTab(t.dataset.tab); });
@@ -7498,6 +7664,8 @@ Promise.all([
     if (!SPRITE) loadSprite();
     buildTextPane();
     buildCanvasPane();
+    buildExportDirCtl();
+    if (App.loadSettings) App.loadSettings();
     bindAuxSwitches();
 
     $('#btnUndo').addEventListener('click', function () { App.undo(); });
@@ -8214,7 +8382,8 @@ Promise.all([
     return function () {
       if (q) return;
       q = true;
-      requestAnimationFrame(function () { q = false; App.apply(); });
+      /* quiet：打字时只重画画布，不重建左右面板（否则输入框被换掉、必须重新点一次） */
+      requestAnimationFrame(function () { q = false; App.apply({ quiet: true }); });
     };
   })();
 
@@ -9535,6 +9704,58 @@ Promise.all([
     });
   };
 
+  /* ---------------- 导出目录设置 ---------------- */
+  App.settings = App.settings || { exportDir: '' };
+  App.settingsState = 'idle';           /* idle | local | static */
+  App.loadSettings = function () {
+    return fetch('api/settings').then(function (r) { return r.json(); }).then(function (j) {
+      if (j && j.ok) {
+        App.settings = j.settings || App.settings;
+        App.settingsState = 'local';
+        App.defaultExportDir = j.defaultDir || '';
+        try { localStorage.setItem('cover-export-dir', App.settings.exportDir || ''); } catch (e) { }
+      }
+      if (App.onSettings) App.onSettings();
+      return App.settings;
+    }).catch(function () {
+      App.settingsState = 'static';
+      try { App.settings.exportDir = localStorage.getItem('cover-export-dir') || ''; } catch (e) { }
+      if (App.onSettings) App.onSettings();
+      return App.settings;
+    });
+  };
+  App.setExportDir = function (dir) {
+    if (App.settingsState !== 'local') {
+      App.settings.exportDir = dir || '';
+      try { localStorage.setItem('cover-export-dir', App.settings.exportDir); } catch (e) { }
+      if (App.onSettings) App.onSettings();
+      return Promise.resolve(App.settings);
+    }
+    return fetch('api/settings', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ exportDir: dir }) }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { App.toast('目录不可用：' + (j.error || dir), 'err'); return App.settings; }
+      App.settings = j.settings;
+      App.toast('导出目录已改为 ' + App.settings.exportDir, 'ok');
+      if (App.onSettings) App.onSettings();
+      return App.settings;
+    }).catch(function (e) { App.toast('保存目录失败：' + e.message, 'err'); return App.settings; });
+  };
+  App.pickExportDir = function () {
+    if (App.settingsState !== 'local') { App.toast('静态托管模式：请用浏览器下载目录（设置里可直接填路径）', ''); return Promise.resolve(); }
+    App.toast('请在弹出的窗口里选一个文件夹…', 'wait');
+    return fetch('api/pick-dir', { method: 'POST' }).then(function (r) { return r.json(); }).then(function (j) {
+      if (!j.ok) { App.toast(j.canceled ? '已取消' : '没选到目录', ''); return; }
+      App.settings = j.settings;
+      App.toast('导出目录 = ' + App.settings.exportDir, 'ok');
+      if (App.onSettings) App.onSettings();
+    }).catch(function (e) { App.toast('选择目录失败：' + e.message, 'err'); });
+  };
+  App.revealExport = function (path) {
+    if (!path) return;
+    fetch('api/reveal', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ path: path }) })
+      .catch(function () { App.toast('打开文件夹失败（静态托管不支持）', 'err'); });
+  };
+
   App.exportPng = function (scale) {
     scale = scale || 2;
     if (App.locked) return;
@@ -9543,14 +9764,15 @@ Promise.all([
     fetch('api/render', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ doc: App.doc, name: App.slug(), scale: scale })
+      body: JSON.stringify({ doc: App.doc, name: App.slug(), scale: scale, dir: App.settings.exportDir || undefined })
     }).then(function (r) {
       if (r.status === 404 || (r.headers.get('content-type') || '').indexOf('json') < 0) throw new Error('no-render-api');
       return r.json();
     }).then(function (j) {
       App.locked = false;
       if (j.ok) {
-        App.toast('已出图 ' + j.name, 'ok', j.size);
+        App.lastExport = j;
+        App.toast('已保存 ' + j.name + ' → ' + (j.dir || ''), 'ok', j.size);
         if (window.Panels) Panels.showShot(j.url + '?t=' + Date.now(), j);
       } else {
         App.toast('出图失败：' + (j.error || '未知'), 'err');

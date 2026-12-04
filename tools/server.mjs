@@ -2,7 +2,8 @@
 import http from 'node:http';
 import fs from 'node:fs';
 import path from 'node:path';
-import { ROOT, OUT, MIME, sendJson, sendFile, findFont, ensureDirs, renderDoc, aiConfig, promptTemplate } from './core.mjs';
+import { ROOT, OUT, MIME, sendJson, sendFile, findFont, ensureDirs, renderDoc, aiConfig, promptTemplate,
+  readSettings, writeSettings, defaultExportDir } from './core.mjs';
 import { build as buildBundle, isStale as bundleStale } from './bundle.mjs';
 
 function body(req) {
@@ -37,8 +38,54 @@ const server = http.createServer(async (req, res) => {
         const b = await body(req);
         if (!b.doc || !b.doc.layers) return sendJson(res, 400, { ok: false, error: '缺少 doc' });
         const base = 'http://127.0.0.1:' + server.address().port;
-        const r = await renderDoc(b.doc, b.name || 'cover', b.scale || 2, base);
+        const r = await renderDoc(b.doc, b.name || 'cover', b.scale || 2, base, b.dir);
         return sendJson(res, 200, r);
+      }
+
+      /* ---- 设置：导出目录 ---- */
+      if (p === '/api/settings' && req.method === 'GET') {
+        return sendJson(res, 200, { ok: true, settings: readSettings(), defaultDir: defaultExportDir() });
+      }
+      if (p === '/api/settings' && req.method === 'POST') {
+        const b = await body(req);
+        const patch = {};
+        if (typeof b.exportDir === 'string' && b.exportDir.trim()) {
+          const dir = b.exportDir.trim();
+          if (!path.isAbsolute(dir)) return sendJson(res, 400, { ok: false, error: '请填绝对路径，例如 D:\\封面' });
+          try { if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true }); }
+          catch (e) { return sendJson(res, 400, { ok: false, error: '目录不可用：' + dir }); }
+          patch.exportDir = dir;
+        }
+        const st = writeSettings(patch);
+        return sendJson(res, 200, { ok: true, settings: st });
+      }
+      /* 弹系统「选择文件夹」对话框（Windows），取消回 {ok:false,canceled:true} */
+      if (p === '/api/pick-dir' && req.method === 'POST') {
+        const { execFile } = await import('node:child_process');
+        const ps = [
+          'Add-Type -AssemblyName System.Windows.Forms;',
+          '$d = New-Object System.Windows.Forms.FolderBrowserDialog;',
+          '$d.Description = "选择导出目录";',
+          "$d.SelectedPath = '" + String(readSettings().exportDir || defaultExportDir()).replace(/'/g, "''") + "';",
+          'if ($d.ShowDialog() -eq "OK") { Write-Output $d.SelectedPath } else { Write-Output "__CANCEL__" }'
+        ].join(' ');
+        const dir = await new Promise(function (resolve) {
+          execFile('powershell', ['-NoProfile', '-STA', '-Command', ps], { windowsHide: true, timeout: 120000 },
+            function (err, stdout) { resolve(err ? '' : String(stdout || '').trim()); });
+        });
+        if (!dir || dir === '__CANCEL__') return sendJson(res, 200, { ok: false, canceled: true });
+        const st = writeSettings({ exportDir: dir });
+        return sendJson(res, 200, { ok: true, settings: st });
+      }
+
+      /* 在资源管理器里选中刚导出的文件 */
+      if (p === '/api/reveal' && req.method === 'POST') {
+        const b = await body(req);
+        const target = String(b.path || '');
+        if (!target || !fs.existsSync(target)) return sendJson(res, 400, { ok: false, error: '文件不存在' });
+        const { execFile } = await import('node:child_process');
+        execFile('explorer', ['/select,' + target], function () { });
+        return sendJson(res, 200, { ok: true });
       }
 
       if (p === '/api/prompt' && req.method === 'GET') {

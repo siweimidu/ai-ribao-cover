@@ -61,7 +61,7 @@ const rows = await p.evaluate(() => Array.from(document.querySelectorAll('.field
 const joined = rows.join('|');
 chk('面板有上组/下组标题行', /上组标题/.test(joined) && /下组标题/.test(joined));
 chk('面板有两个图标槽行', /上组大图标/.test(joined) && /下组大图标/.test(joined));
-chk('面板有版式参数滑杆', /图标大小/.test(joined) && /两组间距/.test(joined) && /标题黑描边/.test(joined), rows.length + ' 行');
+chk('面板有版式参数滑杆', /图标大小/.test(joined) && /行距/.test(joined) && /标题黑描边/.test(joined), rows.length + ' 行');
 
 /* 6) 双击上组标题 → textarea 出现 → 改字 → 落库 */
 await p.evaluate(() => CV.skEdit('duotitleA'));
