@@ -5,6 +5,7 @@
   var CV = window.CV = window.CV || {};
 
   var cache = { css: null, fonts: {}, imgs: {} };
+  function __T() { return (CV.__t = CV.__t || {}); }
 
   function b64(buf) {
     var bytes = new Uint8Array(buf), s = '', CH = 0x8000;
@@ -73,6 +74,8 @@
         var out = css.replace(/url\((['"]?)([^'")]+)\1\)/g, function (m, q, u) {
           return map[u] ? 'url("' + map[u] + '")' : m;
         });
+        /* 兜底：把 ttf 源（此时已是 data:）再剥一次，避免一个字体带两套数据 */
+        out = out.replace(/,\s*url\("data:[^"]+"\)\s*format\((['"])truetype\1\)/gi, '');
         cache.css = out;
         return out;
       });
@@ -225,15 +228,15 @@
       var svg = '<svg xmlns="http://www.w3.org/2000/svg" width="' + w + '" height="' + h + '">' +
         '<foreignObject x="0" y="0" width="' + w + '" height="' + h + '">' + inner + '</foreignObject></svg>';
 
-      CV.__prog = 'svg:' + Math.round(svg.length / 1048576) + 'MB';
+      CV.__prog = 'svg'; (__T().svg = performance.now()); CV.__svgMB = +(svg.length / 1048576).toFixed(2);
       /* data: URL 不会污染 canvas；blob: URL 会让 toBlob 抛 SecurityError */
       var bytes = new TextEncoder().encode(svg);
       var url = 'data:image/svg+xml;base64,' + b64(bytes.buffer);
       return new Promise(function (resolve, reject) {
         var img = new Image();
-        CV.__prog = 'decoding';
+        CV.__prog = 'decoding'; (__T().decodeStart = performance.now());
         img.onload = function () {
-          CV.__prog = 'decoded';
+          CV.__prog = 'decoded'; (__T().decoded = performance.now());
           var c = document.createElement('canvas');
           c.width = Math.round(w * scale);
           c.height = Math.round(h * scale);
@@ -242,8 +245,8 @@
           x.fillRect(0, 0, c.width, c.height);
           x.drawImage(img, 0, 0, c.width, c.height);
           URL.revokeObjectURL(url);
-          CV.__prog = 'encoding';
-          c.toBlob(function (b) { CV.__prog = b ? 'done' : 'blob-null'; b ? resolve(b) : reject(new Error('canvas 转 PNG 失败')); }, 'image/png');
+          CV.__prog = 'encoding'; (__T().encoding = performance.now());
+          c.toBlob(function (b) { CV.__prog = b ? 'done' : 'blob-null'; (__T().done = performance.now()); b ? resolve(b) : reject(new Error('canvas 转 PNG 失败')); }, 'image/png');
         };
         img.onerror = function () { reject(new Error('SVG 栅格化失败')); };
         img.src = url;
