@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T13:29:28.694Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T13:35:00.531Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -4713,7 +4713,8 @@ function renderCover(data){
     const iconX = Math.round(cw * T.leftFrac);
     const textLeft = Math.round(iconX + iconSize + cw * T.gapFrac);
     const textW = Math.round(cw * (1 - T.rightFrac) - textLeft);
-    const bandTop = Math.round(ch * T.headFrac);
+    /* 报头在文档坐标里固定约 210px 高（顶部约 20px），标题带从它下方起，避免大标题压报头 */
+    const bandTop = Math.max(Math.round(ch * T.headFrac), 236);
     const bandBot = Math.round(ch * (1 - T.marginBottom));
     const bandH = (bandBot - bandTop) / 2;
     const rowY = [Math.round(bandTop + bandH / 2), Math.round(bandBot - bandH / 2)];
