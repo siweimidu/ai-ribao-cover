@@ -2814,7 +2814,12 @@
       return;
     }
     var h = el('div', 'group-h');
+    h.style.cssText = 'display:flex;align-items:center;gap:8px';
     h.appendChild(el('span', 'group-t', '导出历史 · ' + list.length + ' 张（最近在前）'));
+    var clr = el('button', 'btn sm', '清空记录');
+    clr.type = 'button'; clr.style.cssText = 'margin-left:auto';
+    clr.addEventListener('click', function () { if (App.clearShotHistory) App.clearShotHistory(); });
+    h.appendChild(clr);
     p.appendChild(h);
     list.forEach(function (it) { p.appendChild(shotCard(it)); });
   }

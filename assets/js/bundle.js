@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T09:19:07.971Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T10:47:26.493Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -5109,7 +5109,9 @@ Promise.all([
   }
 
   function stageOf() {
-    var st = document.querySelector('.cv-skill');
+    var list = document.querySelectorAll('.cv-skill');
+    for (var i = 0; i < list.length; i++) { if (list[i].offsetWidth && list[i].closest && list[i].closest('#stageBox')) return list[i]; }
+    var st = list[0];
     if (st && st.offsetWidth) return st;
     var r = window.App && App.root;
     return r || null;
@@ -5121,10 +5123,15 @@ Promise.all([
   /* 主入口：返回 PNG Blob */
   CV.exportStatic = function (scale) {
     scale = scale || 2;
+    /* 出图前按当前文档重渲染一次画布，杜绝抓到旧版式/旧内容 */
+    try { if (window.App && App.apply) App.apply(); } catch (e) { }
     var stage = stageOf();
     if (!stage) return Promise.reject(new Error('没有可导出的画布'));
-    var w = Math.round(stage.offsetWidth || stage.getBoundingClientRect().width);
-    var h = Math.round(stage.offsetHeight || stage.getBoundingClientRect().height);
+    /* 以文档真实画幅为准（不是舞台原生尺寸）：非原生比例下舞台带 scale/translate，
+       用 doc.w/h 当画布才和编辑器里看到的一致 */
+    var dw = (window.App && App.doc && App.doc.w) || stage.offsetWidth || stage.getBoundingClientRect().width;
+    var dh = (window.App && App.doc && App.doc.h) || stage.offsetHeight || stage.getBoundingClientRect().height;
+    var w = Math.round(dw), h = Math.round(dh);
     if (!w || !h) return Promise.reject(new Error('画布尺寸为 0'));
 
     return Promise.all([buildCss(), inlineNode(stage)]).then(function (res) {
@@ -8071,7 +8078,12 @@ Promise.all([
       return;
     }
     var h = el('div', 'group-h');
+    h.style.cssText = 'display:flex;align-items:center;gap:8px';
     h.appendChild(el('span', 'group-t', '导出历史 · ' + list.length + ' 张（最近在前）'));
+    var clr = el('button', 'btn sm', '清空记录');
+    clr.type = 'button'; clr.style.cssText = 'margin-left:auto';
+    clr.addEventListener('click', function () { if (App.clearShotHistory) App.clearShotHistory(); });
+    h.appendChild(clr);
     p.appendChild(h);
     list.forEach(function (it) { p.appendChild(shotCard(it)); });
   }
@@ -10369,13 +10381,22 @@ Promise.all([
   };
 
   /* ---------------- 导出 ---------------- */
+  /* 画幅比例标签：16:9 → "16-9"（文件名不能带冒号），导出默认按它命名 */
+  App.ratioLabel = function () {
+    var w = Math.round((App.doc && App.doc.w) || 0), h = Math.round((App.doc && App.doc.h) || 0);
+    if (!w || !h) return 'cover';
+    function gcd(a, b) { while (b) { var t = a % b; a = b; b = t; } return a; }
+    var g = gcd(w, h), a = w / g, b = h / g;
+    if (a > 60 || b > 60) return w + 'x' + h;
+    return a + '-' + b;
+  };
   App.slug = function () {
     var d = (App.doc.content && App.doc.content.date) || '';
-    var k2 = d.replace(/[^\d]/g, '');
-    if (k2.length >= 8) k2 = k2.slice(0, 4) + '-' + k2.slice(4, 6) + '-' + k2.slice(6, 8);
+    var k = d.replace(/[^\d]/g, '');
+    if (k.length >= 8) k = k.slice(0, 4) + '-' + k.slice(4, 6) + '-' + k.slice(6, 8);
     var stem = App.doc.style || 'cover';
     if (App.doc.layout && App.doc.layout !== App.doc.style) stem += '_' + App.doc.layout;
-    return (k2 || 'cover') + '_' + stem;
+    return App.ratioLabel() + '_' + stem + (k ? '_' + k : '');
   };
   /* 只导出「信息底纹」这一层，得到纯背景 PNG */
   /* cover-studio 的 5 条质量门禁 */
@@ -10594,6 +10615,15 @@ Promise.all([
     shotDbDel(id);
     if (window.Panels && Panels.renderShotHistory) Panels.renderShotHistory();
     App.toast('已删除这条导出记录', '');
+  };
+  App.clearShotHistory = function () {
+    (App.shotHistory || []).forEach(function (it) { if (it.blob && it.url) { try { URL.revokeObjectURL(it.url); } catch (e) { } } });
+    App.shotHistory = [];
+    shotIdb().then(function (db) {
+      return new Promise(function (res) { var t = db.transaction('shots', 'readwrite'); t.objectStore('shots').clear(); t.oncomplete = function () { res(true); }; });
+    }).catch(function () { });
+    if (window.Panels && Panels.renderShotHistory) Panels.renderShotHistory();
+    App.toast('已清空导出历史', '');
   };
 
   App.exportPng = function (scale) {

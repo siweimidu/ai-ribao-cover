@@ -194,7 +194,9 @@
   }
 
   function stageOf() {
-    var st = document.querySelector('.cv-skill');
+    var list = document.querySelectorAll('.cv-skill');
+    for (var i = 0; i < list.length; i++) { if (list[i].offsetWidth && list[i].closest && list[i].closest('#stageBox')) return list[i]; }
+    var st = list[0];
     if (st && st.offsetWidth) return st;
     var r = window.App && App.root;
     return r || null;
@@ -206,10 +208,15 @@
   /* 主入口：返回 PNG Blob */
   CV.exportStatic = function (scale) {
     scale = scale || 2;
+    /* 出图前按当前文档重渲染一次画布，杜绝抓到旧版式/旧内容 */
+    try { if (window.App && App.apply) App.apply(); } catch (e) { }
     var stage = stageOf();
     if (!stage) return Promise.reject(new Error('没有可导出的画布'));
-    var w = Math.round(stage.offsetWidth || stage.getBoundingClientRect().width);
-    var h = Math.round(stage.offsetHeight || stage.getBoundingClientRect().height);
+    /* 以文档真实画幅为准（不是舞台原生尺寸）：非原生比例下舞台带 scale/translate，
+       用 doc.w/h 当画布才和编辑器里看到的一致 */
+    var dw = (window.App && App.doc && App.doc.w) || stage.offsetWidth || stage.getBoundingClientRect().width;
+    var dh = (window.App && App.doc && App.doc.h) || stage.offsetHeight || stage.getBoundingClientRect().height;
+    var w = Math.round(dw), h = Math.round(dh);
     if (!w || !h) return Promise.reject(new Error('画布尺寸为 0'));
 
     return Promise.all([buildCss(), inlineNode(stage)]).then(function (res) {

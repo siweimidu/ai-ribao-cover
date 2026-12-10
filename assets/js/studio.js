@@ -1645,13 +1645,22 @@
   };
 
   /* ---------------- 导出 ---------------- */
+  /* 画幅比例标签：16:9 → "16-9"（文件名不能带冒号），导出默认按它命名 */
+  App.ratioLabel = function () {
+    var w = Math.round((App.doc && App.doc.w) || 0), h = Math.round((App.doc && App.doc.h) || 0);
+    if (!w || !h) return 'cover';
+    function gcd(a, b) { while (b) { var t = a % b; a = b; b = t; } return a; }
+    var g = gcd(w, h), a = w / g, b = h / g;
+    if (a > 60 || b > 60) return w + 'x' + h;
+    return a + '-' + b;
+  };
   App.slug = function () {
     var d = (App.doc.content && App.doc.content.date) || '';
-    var k2 = d.replace(/[^\d]/g, '');
-    if (k2.length >= 8) k2 = k2.slice(0, 4) + '-' + k2.slice(4, 6) + '-' + k2.slice(6, 8);
+    var k = d.replace(/[^\d]/g, '');
+    if (k.length >= 8) k = k.slice(0, 4) + '-' + k.slice(4, 6) + '-' + k.slice(6, 8);
     var stem = App.doc.style || 'cover';
     if (App.doc.layout && App.doc.layout !== App.doc.style) stem += '_' + App.doc.layout;
-    return (k2 || 'cover') + '_' + stem;
+    return App.ratioLabel() + '_' + stem + (k ? '_' + k : '');
   };
   /* 只导出「信息底纹」这一层，得到纯背景 PNG */
   /* cover-studio 的 5 条质量门禁 */
@@ -1870,6 +1879,15 @@
     shotDbDel(id);
     if (window.Panels && Panels.renderShotHistory) Panels.renderShotHistory();
     App.toast('已删除这条导出记录', '');
+  };
+  App.clearShotHistory = function () {
+    (App.shotHistory || []).forEach(function (it) { if (it.blob && it.url) { try { URL.revokeObjectURL(it.url); } catch (e) { } } });
+    App.shotHistory = [];
+    shotIdb().then(function (db) {
+      return new Promise(function (res) { var t = db.transaction('shots', 'readwrite'); t.objectStore('shots').clear(); t.oncomplete = function () { res(true); }; });
+    }).catch(function () { });
+    if (window.Panels && Panels.renderShotHistory) Panels.renderShotHistory();
+    App.toast('已清空导出历史', '');
   };
 
   App.exportPng = function (scale) {
