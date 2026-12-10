@@ -359,8 +359,8 @@ function renderCover(data){
     /* 版式：报头一条（水平居中）+ 上下等分两组，满版。每组 2–3 行。
        字号两组统一；装不下时改断行，绝不挤压字形。衬底默认不加。 */
     const T = Object.assign({
-      headFrac: .170, marginBottom: .014, leftFrac: .018, iconH: .400, iconMaxW: .250,
-      gapFrac: .022, rightFrac: .030, gapK: 1.18,
+      headFrac: .170, marginBottom: .028, leftFrac: .018, iconH: .340, iconMaxW: .200,
+      gapFrac: .050, rightFrac: .030, gapK: 1.18,
       strokeFront: .16, strokeHalo: .10,
       wrap: 'never',     // never：按用户给的行照排（默认）| auto：装不下时自动折两行 | always
       plate: 'none'      // 默认不加衬底；可选 paper|white|ink|mist|sepia 或 #rrggbb
