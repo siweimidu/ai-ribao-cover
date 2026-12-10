@@ -1925,6 +1925,13 @@
   App.exportPngStatic = function (scale) {
     scale = scale || 2;
     if (!window.CV || !CV.exportStatic) { App.toast('浏览器端出图不可用', 'err'); App.locked = false; return; }
+    /* 静态站：异步太久后浏览器会拦截 a.click() 自动下载 → 首次出图先选一个导出文件夹（默认桌面），
+       之后直接写入该文件夹（File System Access），稳定可靠；不支持/取消时退回下载。 */
+    var dirP = Promise.resolve();
+    if (window.CV && !CV.dirHandle && CV.pickDirHandle) {
+      try { dirP = CV.pickDirHandle().then(function () { return true; }, function () { return false; }); }
+      catch (e) { dirP = Promise.resolve(false); }
+    }
     var t0 = Date.now(), done = false, timer = null, pt = null;
     function finish(err, r) {
       if (done) return; done = true;
@@ -1935,7 +1942,11 @@
       if (!r || !r.save || !r.save.ok) { App.toast('出图失败', 'err'); return; }
       var size = Math.round(App.doc.w * scale) + '×' + Math.round(App.doc.h * scale);
       App.recordExport({ name: r.save.name, dir: r.save.dir, size: size, path: '', thumb: r.thumb, blob: r.blob });
-      App.toast('已保存 ' + r.save.name + ' → ' + r.save.dir + '（' + Math.round((Date.now() - t0) / 100) / 10 + 's）', 'ok');
+      if (r.save.written === true) {
+        App.toast('已保存 ' + r.save.name + ' → ' + r.save.dir + '（' + Math.round((Date.now() - t0) / 100) / 10 + 's）', 'ok');
+      } else {
+        App.toast('已生成 ' + r.save.name + '；若没弹出保存/下载，请点「导出目录」选文件夹，或在导出历史里点「下载」', 'ok');
+      }
     }
     /* 兜底：90s 没结果才判定超时并解锁，绝不永久卡死；期间实时显示阶段进度 */
     timer = setTimeout(function () { finish(new Error('出图超时')); }, 90000);
@@ -1950,8 +1961,10 @@
     pt = setInterval(prog, 900); prog();
     CV.exportStatic(scale).then(function (blob) {
       var name = (App.slug ? App.slug() : 'cover') + '@' + scale + 'x.png';
-      return Promise.all([CV.saveStatic(blob, name), makeThumb(blob)]).then(function (a) {
-        return { save: a[0], thumb: a[1], blob: blob };
+      return dirP.then(function () {
+        return Promise.all([CV.saveStatic(blob, name), makeThumb(blob)]).then(function (a) {
+          return { save: a[0], thumb: a[1], blob: blob };
+        });
       });
     }).then(function (r) { finish(null, r); }, function (e) { finish(e); });
   };

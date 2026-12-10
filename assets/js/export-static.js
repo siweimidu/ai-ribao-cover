@@ -286,7 +286,7 @@
   };
   CV.pickDirHandle = function () {
     if (!window.showDirectoryPicker) return Promise.reject(new Error('这个浏览器不支持选目录（换 Chrome / Edge 即可）'));
-    return window.showDirectoryPicker({ mode: 'readwrite', id: 'cover-export' }).then(function (h) {
+    return window.showDirectoryPicker({ mode: 'readwrite', id: 'cover-export', startIn: 'desktop' }).then(function (h) {
       CV.dirHandle = h;
       return idbSet('exportDir', h).then(function () { return h; });
     });
@@ -333,8 +333,10 @@
         return h.getFileHandle(real, { create: true }).then(function (fh) { return { fh: fh, name: real }; });
       }).then(function (o) {
         var fh = o.fh, real = o.name;
-        return fh.createWritable().then(function (w) { return w.write(blob); }).then(function (w) { return w.close(); })
-          .then(function () { return { ok: true, dir: h.name, name: real, written: true }; });
+        return fh.createWritable().then(function (w) {
+          return Promise.resolve(w.write(blob)).then(function () { return w.close(); })
+            .then(function () { return { ok: true, dir: h.name || '所选文件夹', name: real, written: true }; });
+        });
       }).then(function (res0) {
         return res0;
       }).then(null, function () { return viaAnchor(); });
