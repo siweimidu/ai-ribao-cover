@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T13:17:49.665Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T13:29:28.694Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -10666,10 +10666,11 @@ Promise.all([
   App.exportPngStatic = function (scale) {
     scale = scale || 2;
     if (!window.CV || !CV.exportStatic) { App.toast('浏览器端出图不可用', 'err'); App.locked = false; return; }
-    var t0 = Date.now(), done = false, timer = null;
+    var t0 = Date.now(), done = false, timer = null, pt = null;
     function finish(err, r) {
       if (done) return; done = true;
       if (timer) clearTimeout(timer);
+      if (pt) clearInterval(pt);
       App.locked = false;
       if (err) { App.toast('出图失败：' + ((err && err.message) || err) + '（可再点一次重试）', 'err'); return; }
       if (!r || !r.save || !r.save.ok) { App.toast('出图失败', 'err'); return; }
@@ -10677,9 +10678,17 @@ Promise.all([
       App.recordExport({ name: r.save.name, dir: r.save.dir, size: size, path: '', thumb: r.thumb, blob: r.blob });
       App.toast('已保存 ' + r.save.name + ' → ' + r.save.dir + '（' + Math.round((Date.now() - t0) / 100) / 10 + 's）', 'ok');
     }
-    /* 兜底：30s 没结果就解锁并提示重试，绝不让「出图」永久卡死 */
-    timer = setTimeout(function () { finish(new Error('出图超时')); }, 30000);
-    App.toast('正在浏览器里出图…（首次要内联字体，约 3–15 秒）', 'wait');
+    /* 兜底：90s 没结果才判定超时并解锁，绝不永久卡死；期间实时显示阶段进度 */
+    timer = setTimeout(function () { finish(new Error('出图超时')); }, 90000);
+    var lastMsg = '';
+    function prog() {
+      var pg = (window.CV && CV.__prog) || '';
+      var m = pg === 'encoding' ? '正在编码 PNG…'
+        : (pg === 'svg' || pg === 'decoding' || pg === 'decoded') ? '正在生成图片…'
+          : '正在内联字体/素材…';
+      if (m !== lastMsg) { lastMsg = m; App.toast(m + '（首次约 10–30 秒，请稍候）', 'wait'); }
+    }
+    pt = setInterval(prog, 900); prog();
     CV.exportStatic(scale).then(function (blob) {
       var name = (App.slug ? App.slug() : 'cover') + '@' + scale + 'x.png';
       return Promise.all([CV.saveStatic(blob, name), makeThumb(blob)]).then(function (a) {
