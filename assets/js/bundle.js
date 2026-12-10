@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-04T13:30:25.641Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T08:58:51.633Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -5775,7 +5775,7 @@ Promise.all([
     return {
       backgroundImage: 'url(assets/icons/sprite.png)',
       backgroundSize: ((SPRITE.w / SPRITE.cell) * 100) + '% auto',
-      backgroundPosition: (numW ? -(c / numW) * 100 : 0).toFixed(2) + '% ' + (numH ? -(rr / numH) * 100 : 0).toFixed(2) + '%',
+      backgroundPosition: (numW ? (c / numW) * 100 : 0).toFixed(2) + '% ' + (numH ? (rr / numH) * 100 : 0).toFixed(2) + '%',
       backgroundRepeat: 'no-repeat'
     };
   }

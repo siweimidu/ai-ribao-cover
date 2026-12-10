@@ -527,7 +527,7 @@
     return {
       backgroundImage: 'url(assets/icons/sprite.png)',
       backgroundSize: ((SPRITE.w / SPRITE.cell) * 100) + '% auto',
-      backgroundPosition: (numW ? -(c / numW) * 100 : 0).toFixed(2) + '% ' + (numH ? -(rr / numH) * 100 : 0).toFixed(2) + '%',
+      backgroundPosition: (numW ? (c / numW) * 100 : 0).toFixed(2) + '% ' + (numH ? (rr / numH) * 100 : 0).toFixed(2) + '%',
       backgroundRepeat: 'no-repeat'
     };
   }
