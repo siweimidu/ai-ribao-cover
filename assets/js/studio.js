@@ -2215,7 +2215,7 @@
   });
 
   /* ---------------- 启动 ---------------- */
-  App.BUILD = '2026-12-11-f120';
+  App.BUILD = '2026-12-11-f121';
   function stampBuild() {
     document.documentElement.dataset.build = App.BUILD;
     var bar = document.querySelector('.stage-bar');

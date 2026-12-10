@@ -89,7 +89,8 @@
     var origStyles = origImgs.map(function (im) {
       var cs = getComputedStyle(im);
       return { filter: cs.filter, width: cs.width, height: cs.height, left: cs.left, top: cs.top,
-        zIndex: cs.zIndex, transform: cs.transform, opacity: cs.opacity, objectFit: cs.objectFit };
+        zIndex: cs.zIndex, transform: cs.transform, opacity: cs.opacity, objectFit: cs.objectFit,
+        translate: im.style.translate, scale: im.style.scale, tinline: im.style.transform };
     });
     var clone = node.cloneNode(true);
     var jobs = [];
@@ -169,6 +170,9 @@
           var d0 = document.createElement('div');
           d0.style.cssText = 'position:absolute;';
           ['left', 'top', 'width', 'height', 'zIndex', 'transform', 'opacity'].forEach(function (k) { if (cs[k]) d0.style[k] = cs[k]; });
+          if (cs.tinline) d0.style.transform = cs.tinline;
+          if (cs.translate) d0.style.translate = cs.translate;
+          if (cs.scale) d0.style.scale = cs.scale;
           if (!d0.style.width) d0.style.width = w + 'px';
           if (!d0.style.height) d0.style.height = h + 'px';
           d0.style.background = 'url("' + src + '") center/contain no-repeat';
@@ -180,6 +184,10 @@
           var box = document.createElement('div');
           box.style.cssText = 'position:absolute;';
           ['left', 'top', 'width', 'height', 'zIndex'].forEach(function (k) { if (cs[k]) box.style[k] = cs[k]; });
+          if (cs.opacity) box.style.opacity = cs.opacity;
+          if (cs.tinline) box.style.transform = cs.tinline;
+          if (cs.translate) box.style.translate = cs.translate;
+          if (cs.scale) box.style.scale = cs.scale;
           if (!box.style.width) box.style.width = w + 'px';
           if (!box.style.height) box.style.height = h + 'px';
           var inner = document.createElement('div');
