@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T15:44:03.005Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T16:05:34.725Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -10959,7 +10959,7 @@ Promise.all([
   });
 
   /* ---------------- 启动 ---------------- */
-  App.BUILD = '20261029-f74';
+  App.BUILD = '2026-12-11-f119';
   function stampBuild() {
     document.documentElement.dataset.build = App.BUILD;
     var bar = document.querySelector('.stage-bar');
