@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T16:23:59.948Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T16:59:12.669Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -10645,6 +10645,16 @@ Promise.all([
   App.exportPng = function (scale) {
     scale = scale || 2;
     if (App.locked) { App.toast('上一张还在出图，请稍候或刷新页面', ''); return; }
+    /* 浏览器端出图：必须在“点击手势”内立刻弹出「保存文件」框（默认桌面），
+       否则异步之后弹不出；也不要“选文件夹”，桌面含系统文件会被浏览器拦。 */
+    App.__fhP = null;
+    if (App.settingsState !== 'local' && window.showSaveFilePicker) {
+      try {
+        var _nm = (App.slug ? App.slug() : 'cover') + '@' + scale + 'x.png';
+        App.__fhP = window.showSaveFilePicker({ suggestedName: _nm, startIn: 'desktop', types: [{ description: 'PNG 图片', accept: { 'image/png': ['.png'] } }] });
+        App.__fhP.catch(function () { });
+      } catch (e) { App.__fhP = null; }
+    }
     App.locked = true;
     App.toast('正在出图…', 'wait');
     fetch('api/render', {
@@ -10677,13 +10687,9 @@ Promise.all([
   App.exportPngStatic = function (scale) {
     scale = scale || 2;
     if (!window.CV || !CV.exportStatic) { App.toast('浏览器端出图不可用', 'err'); App.locked = false; return; }
-    /* 静态站：异步太久后浏览器会拦截 a.click() 自动下载 → 首次出图先选一个导出文件夹（默认桌面），
-       之后直接写入该文件夹（File System Access），稳定可靠；不支持/取消时退回下载。 */
-    var dirP = Promise.resolve();
-    if (window.CV && !CV.dirHandle && CV.pickDirHandle) {
-      try { dirP = CV.pickDirHandle().then(function () { return true; }, function () { return false; }); }
-      catch (e) { dirP = Promise.resolve(false); }
-    }
+    /* 保存句柄：在点击时已用「保存文件」对话框（默认桌面）取得，避免“选文件夹”被系统文件规则拦截 */
+    var fhP = App.__fhP || null; App.__fhP = null;
+    var name0 = (App.slug ? App.slug() : 'cover') + '@' + scale + 'x.png';
     var t0 = Date.now(), done = false, timer = null, pt = null;
     function finish(err, r) {
       if (done) return; done = true;
@@ -10691,13 +10697,15 @@ Promise.all([
       if (pt) clearInterval(pt);
       App.locked = false;
       if (err) { App.toast('出图失败：' + ((err && err.message) || err) + '（可再点一次重试）', 'err'); return; }
-      if (!r || !r.save || !r.save.ok) { App.toast('出图失败', 'err'); return; }
+      if (!r || !r.save) { App.toast('出图失败', 'err'); return; }
       var size = Math.round(App.doc.w * scale) + '×' + Math.round(App.doc.h * scale);
-      App.recordExport({ name: r.save.name, dir: r.save.dir, size: size, path: '', thumb: r.thumb, blob: r.blob });
+      App.recordExport({ name: r.save.name || name0, dir: r.save.dir || '', size: size, path: '', thumb: r.thumb, blob: r.blob });
+      if (r.save.cancelled) { App.toast('已取消保存；已放进「导出历史」，可点历史里的「下载」再存', 'ok'); return; }
+      if (!r.save.ok) { App.toast('出图失败', 'err'); return; }
       if (r.save.written === true) {
         App.toast('已保存 ' + r.save.name + ' → ' + r.save.dir + '（' + Math.round((Date.now() - t0) / 100) / 10 + 's）', 'ok');
       } else {
-        App.toast('已生成 ' + r.save.name + '；若没弹出保存/下载，请点「导出目录」选文件夹，或在导出历史里点「下载」', 'ok');
+        App.toast('已生成 ' + r.save.name + '；若没弹出保存，请到「导出历史」点「下载」', 'ok');
       }
     }
     /* 兜底：90s 没结果才判定超时并解锁，绝不永久卡死；期间实时显示阶段进度 */
@@ -10712,11 +10720,17 @@ Promise.all([
     }
     pt = setInterval(prog, 900); prog();
     CV.exportStatic(scale).then(function (blob) {
-      var name = (App.slug ? App.slug() : 'cover') + '@' + scale + 'x.png';
-      return dirP.then(function () {
-        return Promise.all([CV.saveStatic(blob, name), makeThumb(blob)]).then(function (a) {
-          return { save: a[0], thumb: a[1], blob: blob };
-        });
+      function save() {
+        if (fhP) {
+          return fhP.then(function (fh) { return fh.createWritable(); })
+            .then(function (w) { return Promise.resolve(w.write(blob)).then(function () { return w.close(); }); })
+            .then(function () { return { ok: true, dir: '桌面 / 你选择的位置', name: name0, written: true }; })
+            .catch(function (e) { if (e && e.name === 'AbortError') return { ok: false, cancelled: true, name: name0, dir: '' }; throw e; });
+        }
+        return CV.saveStatic(blob, name0);
+      }
+      return Promise.all([save(), makeThumb(blob)]).then(function (a) {
+        return { save: a[0], thumb: a[1], blob: blob };
       });
     }).then(function (r) { finish(null, r); }, function (e) { finish(e); });
   };
@@ -10967,7 +10981,7 @@ Promise.all([
   });
 
   /* ---------------- 启动 ---------------- */
-  App.BUILD = '2026-12-11-f121';
+  App.BUILD = '2026-12-11-f122';
   function stampBuild() {
     document.documentElement.dataset.build = App.BUILD;
     var bar = document.querySelector('.stage-bar');
