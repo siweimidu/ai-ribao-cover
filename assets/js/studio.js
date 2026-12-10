@@ -1647,9 +1647,11 @@
   /* ---------------- 导出 ---------------- */
   App.slug = function () {
     var d = (App.doc.content && App.doc.content.date) || '';
-    var k = d.replace(/[^\d]/g, '');
-    if (k.length >= 8) k = k.slice(0, 4) + '-' + k.slice(4, 6) + '-' + k.slice(6, 8);
-    return (k || 'cover') + '_' + App.doc.style + '_' + App.doc.layout;
+    var k2 = d.replace(/[^\d]/g, '');
+    if (k2.length >= 8) k2 = k2.slice(0, 4) + '-' + k2.slice(4, 6) + '-' + k2.slice(6, 8);
+    var stem = App.doc.style || 'cover';
+    if (App.doc.layout && App.doc.layout !== App.doc.style) stem += '_' + App.doc.layout;
+    return (k2 || 'cover') + '_' + stem;
   };
   /* 只导出「信息底纹」这一层，得到纯背景 PNG */
   /* cover-studio 的 5 条质量门禁 */
@@ -1784,6 +1786,92 @@
       .catch(function () { App.toast('打开文件夹失败（静态托管不支持）', 'err'); });
   };
 
+  /* ---------------- 导出历史（IndexedDB 持久化，重开页面也在） ---------------- */
+  App.shotHistory = App.shotHistory || [];
+  function shotIdb() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open('cover-shots', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('shots', { keyPath: 'id' }); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function shotDbAll() {
+    return shotIdb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var q = db.transaction('shots', 'readonly').objectStore('shots').getAll();
+        q.onsuccess = function () { res(q.result || []); }; q.onerror = function () { rej(q.error); };
+      });
+    }).catch(function () { return []; });
+  }
+  function shotDbPut(rec) {
+    return shotIdb().then(function (db) {
+      return new Promise(function (res) { var t = db.transaction('shots', 'readwrite'); t.objectStore('shots').put(rec); t.oncomplete = function () { res(true); }; });
+    }).catch(function () { return false; });
+  }
+  function shotDbDel(id) {
+    return shotIdb().then(function (db) {
+      return new Promise(function (res) { var t = db.transaction('shots', 'readwrite'); t.objectStore('shots').delete(id); t.oncomplete = function () { res(true); }; });
+    }).catch(function () { return false; });
+  }
+  function makeThumb(blob, max) {
+    max = max || 360;
+    return new Promise(function (res) {
+      try {
+        var url = URL.createObjectURL(blob), img = new Image();
+        img.onload = function () {
+          try {
+            var k = Math.min(1, max / Math.max(img.width, img.height));
+            var c = document.createElement('canvas');
+            c.width = Math.max(1, Math.round(img.width * k));
+            c.height = Math.max(1, Math.round(img.height * k));
+            c.getContext('2d').drawImage(img, 0, 0, c.width, c.height);
+            res(c.toDataURL('image/jpeg', 0.72));
+          } catch (e) { res(''); }
+          URL.revokeObjectURL(url);
+        };
+        img.onerror = function () { URL.revokeObjectURL(url); res(''); };
+        img.src = url;
+      } catch (e) { res(''); }
+    });
+  }
+  App.recordExport = function (entry) {
+    entry = entry || {};
+    entry.id = entry.id || ('sh' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6));
+    entry.ts = entry.ts || Date.now();
+    if (!entry.url && entry.blob) { try { entry.url = URL.createObjectURL(entry.blob); } catch (e) { } }
+    App.shotHistory.unshift(entry);
+    while (App.shotHistory.length > 12) {
+      var d = App.shotHistory.pop();
+      if (d && d.blob && d.url) { try { URL.revokeObjectURL(d.url); } catch (e) { } }
+      if (d) shotDbDel(d.id);
+    }
+    App.lastExport = { ok: true, name: entry.name, dir: entry.dir, size: entry.size, path: entry.path || '' };
+    if (entry.blob) shotDbPut({ id: entry.id, name: entry.name, dir: entry.dir, size: entry.size, ts: entry.ts, thumb: entry.thumb || '', blob: entry.blob });
+    if (window.Panels && Panels.showShot) Panels.showShot();   /* 渲染历史并切到「出图」页 */
+    return entry;
+  };
+  App.loadShotHistory = function () {
+    return shotDbAll().then(function (rows) {
+      rows = (rows || []).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+      App.shotHistory = rows.map(function (r) {
+        var e = { id: r.id, name: r.name, dir: r.dir, size: r.size, ts: r.ts, thumb: r.thumb || '', blob: r.blob || null, url: '' };
+        if (r.blob) { try { e.url = URL.createObjectURL(r.blob); } catch (err) { } }
+        return e;
+      });
+      if (window.Panels && Panels.renderShotHistory) Panels.renderShotHistory();
+      return App.shotHistory;
+    }).catch(function () { App.shotHistory = []; });
+  };
+  App.removeShot = function (id) {
+    var it = (App.shotHistory || []).filter(function (x) { return x.id === id; })[0];
+    if (it && it.blob && it.url) { try { URL.revokeObjectURL(it.url); } catch (e) { } }
+    App.shotHistory = (App.shotHistory || []).filter(function (x) { return x.id !== id; });
+    shotDbDel(id);
+    if (window.Panels && Panels.renderShotHistory) Panels.renderShotHistory();
+    App.toast('已删除这条导出记录', '');
+  };
+
   App.exportPng = function (scale) {
     scale = scale || 2;
     if (App.locked) return;
@@ -1801,7 +1889,7 @@
       if (j.ok) {
         App.lastExport = j;
         App.toast('已保存 ' + j.name + ' → ' + (j.dir || ''), 'ok', j.size);
-        if (window.Panels) Panels.showShot(j.url + '?t=' + Date.now(), j);
+        App.recordExport({ name: j.name, dir: j.dir, size: j.size, path: j.path || '', thumb: (j.url || '') + '?t=' + Date.now(), url: (j.url || '') + '?t=' + Date.now(), blob: null });
       } else {
         App.toast('出图失败：' + (j.error || '未知'), 'err');
       }
@@ -1823,14 +1911,15 @@
     App.toast('正在浏览器里出图…（首次要内联字体，约 3–15 秒）', 'wait');
     CV.exportStatic(scale).then(function (blob) {
       var name = (App.slug ? App.slug() : 'cover') + '@' + scale + 'x.png';
-      return CV.saveStatic(blob, name);
+      return Promise.all([CV.saveStatic(blob, name), makeThumb(blob)]).then(function (a) {
+        return { save: a[0], thumb: a[1], blob: blob };
+      });
     }).then(function (r) {
       App.locked = false;
-      if (!r || !r.ok) { App.toast('出图失败', 'err'); return; }
-      var url = URL.createObjectURL(new Blob([], { type: 'image/png' }));
-      App.lastExport = { ok: true, name: r.name, dir: r.dir, size: Math.round(App.doc.w * scale) + '×' + Math.round(App.doc.h * scale), bytes: 0, path: '' };
-      App.toast('已保存 ' + r.name + ' → ' + r.dir + '（' + Math.round((Date.now() - t0) / 100) / 10 + 's）', 'ok');
-      if (window.Panels && Panels.showShot) Panels.showShot('', { name: r.name, dir: r.dir, size: App.lastExport.size });
+      if (!r || !r.save || !r.save.ok) { App.toast('出图失败', 'err'); return; }
+      var size = Math.round(App.doc.w * scale) + '×' + Math.round(App.doc.h * scale);
+      App.recordExport({ name: r.save.name, dir: r.save.dir, size: size, path: '', thumb: r.thumb, blob: r.blob });
+      App.toast('已保存 ' + r.save.name + ' → ' + r.save.dir + '（' + Math.round((Date.now() - t0) / 100) / 10 + 's，历史已保留，可重新下载）', 'ok');
     }).catch(function (e) {
       App.locked = false;
       App.toast('出图失败：' + e.message + '（已退回导出 JSON）', 'err');
@@ -2158,6 +2247,7 @@
     App.apply();
     window.addEventListener('resize', function () { App.fitZoom(); drawSel(); });
     App.toast('就绪 · 左侧拖图标进画布，双击文字直接改', 'ok');
+    if (App.loadShotHistory) App.loadShotHistory();
   };
   /* 跨零点也能自动翻期：每分钟看一眼 */
   setInterval(function () {

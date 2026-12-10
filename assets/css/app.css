@@ -649,3 +649,14 @@ label.seclabel .hint{float:right;font-family:var(--font-mono);font-size:10.5px;f
   align-items: center !important; justify-content: center !important;
   font-size: 13.5px !important; transform: none !important;
 }
+
+/* ---- 导入图标 / 导出历史（新增） ---- */
+.icimported{margin-bottom:10px;padding:8px;border:1px dashed var(--border);border-radius:10px;background:var(--muted)}
+.icimported .icbar{margin-bottom:6px}
+.icimported .iclist .ictile{position:relative}
+.icimported .iclist .ictile .icdel{position:absolute;top:-6px;right:-6px;width:18px;height:18px;border-radius:50%;border:0;background:#e0483f;color:#fff;font-size:13px;line-height:1;cursor:pointer;display:flex;align-items:center;justify-content:center;padding:0;box-shadow:0 1px 3px rgba(0,0,0,.25)}
+.icimported .empty,.iclist .empty{grid-column:1/-1;font-size:11px;color:var(--muted-foreground);line-height:1.6;margin:2px 0}
+.ictarget{display:flex;align-items:center;gap:8px;margin-bottom:8px;padding:7px 10px;border-radius:9px;background:rgba(0,101,253,.1);color:var(--primary);font-size:11.5px;font-weight:600}
+.ictarget span{flex:1}
+.shotcard{margin-bottom:12px}
+.shotthumb{width:100%;border-radius:12px;border:1px solid var(--border);display:block;background:var(--muted);aspect-ratio:16/9;object-fit:contain}

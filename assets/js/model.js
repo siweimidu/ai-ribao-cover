@@ -69,7 +69,10 @@
 
   /* ---------- 图标路径 ---------- */
   var ICON_VARIANTS = { 'symbol-color': 1, 'symbol-white': 1, 'appicon': 1, 'logo': 1, 'color': 1, 'white': 1 };
+  /* 用户导入的图标存成 data: URL，直接当图标源用，别拿它去拼 assets/icons 路径 */
+  CV.isDataIcon = function (s) { return /^data:/i.test(String(s || '')); };
   CV.iconParts = function (s) {
+    if (CV.isDataIcon(s)) return { id: String(s), variant: '', data: true };
     s = String(s || '');
     var i = s.indexOf('#');
     if (i >= 0) return { id: s.slice(0, i), variant: s.slice(i + 1) };
@@ -80,11 +83,15 @@
     return { id: s, variant: '' };
   };
   CV.iconSrc = function (s, dark) {
+    if (CV.isDataIcon(s)) return String(s);
     var p = CV.iconParts(s), v = p.variant;
     if (!v) v = dark ? 'symbol-white' : 'symbol-color';
     return 'assets/icons/' + p.id.split('/').map(encodeURIComponent).join('/') + '/' + encodeURIComponent(v) + '.png';
   };
-  CV.iconLabel = function (s) { return CV.iconParts(s).id.split('/').pop() || '未选择'; };
+  CV.iconLabel = function (s) {
+    if (CV.isDataIcon(s)) return '已导入图标';
+    return CV.iconParts(s).id.split('/').pop() || '未选择';
+  };
 
   /* ---------- 默认内容 ---------- */
   CV.defaultContent = function () {

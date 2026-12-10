@@ -57,11 +57,13 @@
   /* ---------- 图标路径：站点 '公司/名称#变体' ⇄ skills '公司/名称/变体' ---------- */
   CV.toSkillIcon = function (s) {
     if (!s) return '';
+    if (/^data:/i.test(String(s))) return String(s);   /* 导入的图标：原样透传 */
     var i = String(s).indexOf('#');
     return i > -1 ? s.slice(0, i) + '/' + s.slice(i + 1) : String(s);
   };
   CV.fromSkillIcon = function (p) {
     if (!p) return '';
+    if (/^data:/i.test(String(p))) return String(p);
     var i = String(p).lastIndexOf('/');
     return i > -1 ? p.slice(0, i) + '#' + p.slice(i + 1) : p;
   };

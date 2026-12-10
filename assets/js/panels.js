@@ -486,15 +486,54 @@
     si.placeholder = '搜索模型 / 品牌…';
     sc.appendChild(si);
     p.appendChild(sc);
+
+    /* 导入：单张 / 多张 / 文件夹 / .zip 都支持（隐藏的真实 input） */
+    var fileIn = document.createElement('input');
+    fileIn.type = 'file'; fileIn.accept = 'image/*,.zip,application/zip'; fileIn.multiple = true;
+    fileIn.style.display = 'none'; fileIn.id = 'iconFileInput';
+    fileIn.addEventListener('change', function (e) { importIconFiles(e.target.files); e.target.value = ''; });
+    p.appendChild(fileIn);
+    var dirIn = document.createElement('input');
+    dirIn.type = 'file'; dirIn.multiple = true; dirIn.setAttribute('webkitdirectory', '');
+    dirIn.style.display = 'none'; dirIn.id = 'iconDirInput';
+    dirIn.addEventListener('change', function (e) { importIconFiles(e.target.files); e.target.value = ''; });
+    p.appendChild(dirIn);
+
     var row = el('div', 'icacts');
-    var b1 = el('button', 'btn sm', '导入图标');
-    var b2 = el('button', 'btn sm', '导出图标');
-    [b1, b2].forEach(function (b) {
-      b.type = 'button';
-      b.addEventListener('click', function () { App.toast('图标目录：assets/icons（替换文件即可更新）', 'ok'); });
-      row.appendChild(b);
-    });
+    var bImport = el('button', 'btn sm', '导入图标');
+    bImport.type = 'button'; bImport.title = '选单张/多张图片，或一个 .zip 压缩包';
+    bImport.addEventListener('click', function () { fileIn.click(); });
+    var bDir = el('button', 'btn sm', '导入文件夹');
+    bDir.type = 'button'; bDir.title = '整个文件夹里的图标一起导入';
+    bDir.addEventListener('click', function () { dirIn.click(); });
+    row.appendChild(bImport); row.appendChild(bDir);
     p.appendChild(row);
+
+    /* 「已导入图标」：独立按钮 + 独立列表，随时能看到自己导入的图标 */
+    var bShow = el('button', 'btn sm', '已导入图标 (0)');
+    bShow.type = 'button'; bShow.id = 'btnImported';
+    bShow.style.cssText = 'width:100%;justify-content:center;margin-bottom:8px';
+    bShow.addEventListener('click', function () {
+      var w = $('#importedWrap'); if (!w) return;
+      w.hidden = !w.hidden;
+      if (!w.hidden) renderImported();
+    });
+    p.appendChild(bShow);
+
+    var iw = el('div', 'icimported'); iw.id = 'importedWrap'; iw.hidden = true;
+    var ih = el('div', 'icbar');
+    ih.appendChild(el('span', 'iccount', '已导入图标'));
+    var ic = el('span', 'iccount', ''); ic.id = 'importedCount';
+    ih.appendChild(ic);
+    iw.appendChild(ih);
+    var ilist = el('div', 'iclist'); ilist.id = 'importedList';
+    iw.appendChild(ilist);
+    p.appendChild(iw);
+
+    /* 当前正在为哪个槽位选图标（duo / 主图标 / 圆阵位） */
+    var tb = el('div', 'ictarget'); tb.id = 'iconTarget'; tb.hidden = true;
+    p.appendChild(tb);
+
     var bar = el('div', 'icbar');
     var cnt = el('span', 'iccount', '');
     cnt.id = 'iconCount';
@@ -506,6 +545,170 @@
     p.appendChild(list);
     try { window.__VENDORS = VENDORS; } catch (e) { }
 
+  }
+
+  /* ---------- 导入图标：单张 / 多张 / 文件夹 / .zip（存 IndexedDB，持久化） ---------- */
+  var IMPORTED = [];
+  function iconIdb() {
+    return new Promise(function (res, rej) {
+      var r = indexedDB.open('cover-icons', 1);
+      r.onupgradeneeded = function () { r.result.createObjectStore('icons', { keyPath: 'id' }); };
+      r.onsuccess = function () { res(r.result); };
+      r.onerror = function () { rej(r.error); };
+    });
+  }
+  function iconDbAll() {
+    return iconIdb().then(function (db) {
+      return new Promise(function (res, rej) {
+        var q = db.transaction('icons', 'readonly').objectStore('icons').getAll();
+        q.onsuccess = function () { res(q.result || []); }; q.onerror = function () { rej(q.error); };
+      });
+    }).catch(function () { return []; });
+  }
+  function iconDbPut(rec) {
+    return iconIdb().then(function (db) {
+      return new Promise(function (res) { var t = db.transaction('icons', 'readwrite'); t.objectStore('icons').put(rec); t.oncomplete = function () { res(true); }; });
+    }).catch(function () { return false; });
+  }
+  function iconDbDel(id) {
+    return iconIdb().then(function (db) {
+      return new Promise(function (res) { var t = db.transaction('icons', 'readwrite'); t.objectStore('icons').delete(id); t.oncomplete = function () { res(true); }; });
+    }).catch(function () { return false; });
+  }
+  function loadImportedIcons() {
+    return iconDbAll().then(function (rows) {
+      IMPORTED = (rows || []).sort(function (a, b) { return (b.ts || 0) - (a.ts || 0); });
+      renderImported();
+      return IMPORTED;
+    });
+  }
+  function newIconId() { return 'ic' + Date.now().toString(36) + Math.random().toString(36).slice(2, 6); }
+
+  function renderImported() {
+    var btn = $('#btnImported'); if (btn) btn.textContent = '已导入图标 (' + IMPORTED.length + ')';
+    var ic = $('#importedCount'); if (ic) ic.textContent = IMPORTED.length + ' 个';
+    var list = $('#importedList'); if (!list) return;
+    list.innerHTML = '';
+    if (!IMPORTED.length) {
+      list.appendChild(el('p', 'empty', '还没有导入图标。点「导入图标」选图片或 .zip，或「导入文件夹」整包导入。'));
+      return;
+    }
+    IMPORTED.forEach(function (it) {
+      var tile = el('div', 'ictile');
+      tile.title = it.name + '（点击放入当前槽位）';
+      var img = document.createElement('img');
+      img.src = it.dataUrl; img.loading = 'lazy'; img.alt = it.name; img.draggable = false;
+      tile.appendChild(img);
+      var del = el('button', 'icdel', '×');
+      del.type = 'button'; del.title = '从已导入里删除';
+      del.addEventListener('click', function (e) {
+        e.stopPropagation(); e.preventDefault();
+        iconDbDel(it.id); IMPORTED = IMPORTED.filter(function (x) { return x.id !== it.id; }); renderImported();
+        App.toast('已删除导入图标：' + it.name, '');
+      });
+      tile.appendChild(del);
+      tile.addEventListener('click', function () { placeIcon(it.dataUrl, 'main'); });
+      list.appendChild(tile);
+    });
+  }
+
+  function iconMime(name) {
+    var e = (String(name).split('.').pop() || '').toLowerCase();
+    return ({ png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp', gif: 'image/gif', svg: 'image/svg+xml' })[e] || 'application/octet-stream';
+  }
+  function isImageName(name) { return /\.(png|jpe?g|webp|gif|svg)$/i.test(String(name || '')); }
+  function readIconDataURL(file) {
+    return new Promise(function (res, rej) { var fr = new FileReader(); fr.onload = function () { res(fr.result); }; fr.onerror = rej; fr.readAsDataURL(file); });
+  }
+  /* 最小 zip 解析：读中央目录，method 0=原样 / 8=deflate，靠浏览器 DecompressionStream 解压，零依赖 */
+  function parseZip(buf) {
+    var dv = new DataView(buf), sig = 0x06054b50, i = buf.byteLength - 22, found = -1;
+    var lim = Math.max(0, buf.byteLength - 65557);
+    for (; i >= lim; i--) { if (dv.getUint32(i, true) === sig) { found = i; break; } }
+    if (found < 0) throw new Error('不是有效的 zip 文件');
+    var count = dv.getUint16(found + 10, true), cdOff = dv.getUint32(found + 16, true);
+    var p = cdOff, out = [], dec = new TextDecoder('utf-8');
+    for (var k = 0; k < count; k++) {
+      if (dv.getUint32(p, true) !== 0x02014b50) break;
+      var method = dv.getUint16(p + 10, true);
+      var compSize = dv.getUint32(p + 20, true);
+      var nameLen = dv.getUint16(p + 28, true);
+      var extraLen = dv.getUint16(p + 30, true);
+      var commentLen = dv.getUint16(p + 32, true);
+      var lho = dv.getUint32(p + 42, true);
+      var name = dec.decode(new Uint8Array(buf, p + 46, nameLen));
+      var lnameLen = dv.getUint16(lho + 26, true), lextraLen = dv.getUint16(lho + 28, true);
+      var dataStart = lho + 30 + lnameLen + lextraLen;
+      if (!/\/$/.test(name)) out.push({ name: name, method: method, dataStart: dataStart, compSize: compSize });
+      p += 46 + nameLen + extraLen + commentLen;
+    }
+    return out;
+  }
+  function inflateZipEntry(buf, e) {
+    var bytes = new Uint8Array(buf, e.dataStart, e.compSize);
+    if (e.method === 0) return Promise.resolve(new Blob([bytes]));
+    if (e.method === 8) {
+      if (typeof DecompressionStream === 'undefined') return Promise.reject(new Error('浏览器不支持解压'));
+      var stream = new Blob([bytes]).stream().pipeThrough(new DecompressionStream('deflate-raw'));
+      return new Response(stream).blob();
+    }
+    return Promise.reject(new Error('不支持的压缩方式 ' + e.method));
+  }
+  function unzipIconFile(file) {
+    return file.arrayBuffer().then(function (buf) {
+      var entries;
+      try { entries = parseZip(buf); } catch (e) { return []; }
+      return Promise.all(entries.filter(function (e) { return isImageName(e.name); }).map(function (e) {
+        return inflateZipEntry(buf, e).then(function (blob) {
+          return readIconDataURL(new File([blob], e.name.split('/').pop(), { type: iconMime(e.name) }));
+        }).then(function (d) { return { name: e.name.split('/').pop(), dataUrl: d }; }).catch(function () { return null; });
+      }));
+    });
+  }
+  function importIconFiles(files) {
+    var arr = Array.prototype.slice.call(files || []);
+    if (!arr.length) return;
+    App.toast('正在读取 ' + arr.length + ' 个文件…', 'wait');
+    var jobs = arr.map(function (f) {
+      if (/\.zip$/i.test(f.name) || f.type === 'application/zip' || f.type === 'application/x-zip-compressed') return unzipIconFile(f);
+      if (/^image\//.test(f.type) || isImageName(f.name)) return readIconDataURL(f).then(function (d) { return [{ name: f.name, dataUrl: d }]; });
+      return Promise.resolve([]);
+    });
+    Promise.all(jobs).then(function (all) {
+      var items = [];
+      all.forEach(function (x) { (x || []).forEach(function (it) { if (it && it.dataUrl) items.push(it); }); });
+      if (!items.length) { App.toast('没找到图片（支持 png/jpg/webp/gif/svg 或含图片的 .zip）', 'err'); return; }
+      var added = 0;
+      items.forEach(function (it) {
+        if (IMPORTED.some(function (x) { return x.name === it.name && x.dataUrl.length === it.dataUrl.length; })) return;
+        var rec = { id: newIconId(), name: it.name, dataUrl: it.dataUrl, ts: Date.now() };
+        IMPORTED.unshift(rec); iconDbPut(rec); added++;
+      });
+      renderImported();
+      var w = $('#importedWrap'); if (w) w.hidden = false;
+      App.toast('已导入 ' + added + ' 个图标' + (added < items.length ? '（跳过 ' + (items.length - added) + ' 个重复）' : ''), 'ok');
+    }).catch(function (e) { App.toast('导入失败：' + e.message, 'err'); });
+  }
+
+  /* 图标库顶部提示：现在正在给哪个槽位选图标 */
+  function renderIconTarget() {
+    var tb = $('#iconTarget'); if (!tb) return;
+    if (!App || !App.doc) { tb.hidden = true; return; }
+    var slot = App.iconSlot, txt = '';
+    if (CV.isSkillDoc && CV.isSkillDoc(App.doc) && App.doc.skill && App.doc.skill.layout === 'duo') {
+      if (slot === 'duoB') txt = '正在为【下组大图标】选择 · 点下方任意图标即可替换';
+      else if (slot === 'duoA') txt = '正在为【上组大图标】选择 · 点下方任意图标即可替换';
+      else txt = '先在右侧属性里点「上组 / 下组大图标」槽位，再回来点图标替换';
+    } else if (slot === 'hero') txt = '正在为【主图标】选择 · 点下方任意图标即可替换';
+    else if (typeof slot === 'number') txt = '正在为【圆阵第 ' + (slot + 2) + ' 位】选择 · 点图标替换';
+    if (!txt) { tb.hidden = true; tb.innerHTML = ''; return; }
+    tb.hidden = false;
+    tb.innerHTML = '';
+    tb.appendChild(el('span', '', txt));
+    var x = el('button', 'btn sm', '取消');
+    x.type = 'button';
+    x.addEventListener('click', function () { App.iconSlot = null; renderIconTarget(); if (window.Panels) Panels.syncInspector(); });
+    tb.appendChild(x);
   }
 
   /* 精灵图：一次请求拿到全部 114 个品牌图标（替代 114 次 <img> 请求） */
@@ -642,14 +845,21 @@
   function placeIcon(ref, mode) {
     if (CV.isSkillDoc && CV.isSkillDoc(App.doc)) {
       var path = CV.toSkillIcon(ref);
+      /* duo：没选槽位时也别「点了没反应」——默认改当前选中的那组，再退到上组 */
+      if (App.doc.skill && App.doc.skill.layout === 'duo' && App.iconSlot !== 'duoA' && App.iconSlot !== 'duoB' && typeof App.iconSlot !== 'number') {
+        var dk = (CV.skolSel && CV.skolSel.key) || '';
+        App.iconSlot = /^duoiconB$/.test(dk) ? 'duoB' : 'duoA';
+      }
       /* duo：两个大图标各有自己的槽位 */
       if (App.iconSlot === 'duoA' || App.iconSlot === 'duoB') {
         var sdD = App.iconSlot === 'duoB' ? 'b' : 'a';
         App.doc.skill[sdD] = App.doc.skill[sdD] || {};
         App.doc.skill[sdD].icon = path;
         App.apply(); App.commit();
-        App.toast((sdD === 'b' ? '下组大图标' : '上组大图标') + '：' + CV.iconLabel(ref), 'ok');
+        App.iconSlot = null;   /* 放好就清空，下一次点图标不会误覆盖 */
+        App.toast((sdD === 'b' ? '下组大图标' : '上组大图标') + '：' + CV.iconLabel(ref) + '（要换另一组请回右侧属性点对应槽位）', 'ok');
         if (window.Panels) Panels.syncInspector();
+        renderIconTarget();
         return;
       }
       if (typeof App.iconSlot === 'number') {
@@ -666,6 +876,7 @@
         App.toast('主图标：' + CV.iconLabel(ref), 'ok');
       }
       if (window.Panels) Panels.syncInspector();
+      renderIconTarget();
       return;
     }
     if (mode === 'layer') {
@@ -1875,7 +2086,9 @@
       wrap.appendChild(iconChip(cur, nm + '大图标：' + String(cur || ''), App.iconSlot === slot, function () {
         App.iconSlot = slot;
         Panels.syncInspector();
-        App.toast('已选中「' + nm + '大图标」，去左侧图标库点一个', '');
+        switchTab('icons', false);
+        renderIconTarget();
+        App.toast('已选中「' + nm + '大图标」，在左侧图标库点一个即可替换', '');
       }));
     });
     return wrap;
@@ -2542,35 +2755,61 @@
         : '当前是静态托管：点「出图」会在浏览器里直接生成 PNG 并保存，目录见上。';
     }
   }
-  function showShot(url, info) {
-    shotURL = url;
-    var p = $('#shotResult') || $('#paneShot');
-    p.innerHTML = '';
-    var card = el('div', 'group');
-    var img = document.createElement('img');
-    img.src = url;
-    img.style.cssText = 'width:100%;border-radius:12px;border:1px solid var(--border);display:block';
-    card.appendChild(img);
-    if (info) {
-      var kv1 = el('div', 'kv'); kv1.innerHTML = '<span class="k">文件</span><span class="v">' + CV.esc(info.name) + '</span>';
-      var kv2 = el('div', 'kv'); kv2.innerHTML = '<span class="k">尺寸</span><span class="v">' + CV.esc(info.size || '') + '</span>';
-      card.appendChild(kv1); card.appendChild(kv2);
-      if (info.path) {
-        var kv3 = el('div', 'kv');
-        kv3.innerHTML = '<span class="k">位置</span><span class="v" style="word-break:break-all">' + CV.esc(info.dir || info.path) + '</span>';
-        card.appendChild(kv3);
-        var brow = el('div', 'row');
-        brow.style.cssText = 'display:flex;gap:6px;margin-top:8px';
-        var bOpen = el('button', 'btn sm', '打开所在文件夹');
-        bOpen.type = 'button';
-        bOpen.addEventListener('click', function () { App.revealExport(info.path); });
-        brow.appendChild(bOpen);
-        card.appendChild(brow);
-      }
-    }
-    p.appendChild(card);
-    switchTab('shot', true);
+  /* ---------- 导出历史：持久化、可回看、可重新下载 ---------- */
+  function fmtTime(ts) {
+    if (!ts) return '';
+    try {
+      var d = new Date(ts), p = function (n) { return (n < 10 ? '0' : '') + n; };
+      return d.getFullYear() + '-' + p(d.getMonth() + 1) + '-' + p(d.getDate()) + ' ' + p(d.getHours()) + ':' + p(d.getMinutes());
+    } catch (e) { return ''; }
   }
+  function shotCard(it) {
+    var card = el('div', 'group shotcard');
+    var thumb = document.createElement('img');
+    thumb.className = 'shotthumb';
+    thumb.src = it.thumb || it.url || '';
+    thumb.alt = it.name || '';
+    card.appendChild(thumb);
+    var kv1 = el('div', 'kv'); kv1.innerHTML = '<span class="k">文件</span><span class="v">' + CV.esc(it.name || '') + '</span>';
+    var kv2 = el('div', 'kv'); kv2.innerHTML = '<span class="k">尺寸</span><span class="v">' + CV.esc(it.size || '') + '</span>';
+    var kv3 = el('div', 'kv'); kv3.innerHTML = '<span class="k">位置</span><span class="v" style="word-break:break-all">' + CV.esc(it.dir || '浏览器下载目录') + '</span>';
+    var kv4 = el('div', 'kv'); kv4.innerHTML = '<span class="k">时间</span><span class="v">' + CV.esc(fmtTime(it.ts)) + '</span>';
+    card.appendChild(kv1); card.appendChild(kv2); card.appendChild(kv3); card.appendChild(kv4);
+    var brow = el('div', 'row');
+    brow.style.cssText = 'display:flex;gap:6px;margin-top:8px;flex-wrap:wrap';
+    if (it.url) {
+      var dl = el('a', 'btn sm', '下载');
+      dl.href = it.url; dl.download = it.name || ''; dl.style.textDecoration = 'none';
+      brow.appendChild(dl);
+    }
+    if (it.path) {
+      var bOpen = el('button', 'btn sm', '打开所在文件夹');
+      bOpen.type = 'button';
+      bOpen.addEventListener('click', function () { App.revealExport(it.path); });
+      brow.appendChild(bOpen);
+    }
+    var bDel = el('button', 'btn sm', '删除记录');
+    bDel.type = 'button';
+    bDel.addEventListener('click', function () { if (App.removeShot) App.removeShot(it.id); });
+    brow.appendChild(bDel);
+    card.appendChild(brow);
+    return card;
+  }
+  function renderShotHistory() {
+    var p = $('#shotResult') || $('#paneShot');
+    if (!p) return;
+    p.innerHTML = '';
+    var list = (App && App.shotHistory) || [];
+    if (!list.length) {
+      p.appendChild(el('p', 'note', '还没有导出记录。点上方「出图 PNG」导出后，每一张都会留在下面（可重新下载）。'));
+      return;
+    }
+    var h = el('div', 'group-h');
+    h.appendChild(el('span', 'group-t', '导出历史 · ' + list.length + ' 张（最近在前）'));
+    p.appendChild(h);
+    list.forEach(function (it) { p.appendChild(shotCard(it)); });
+  }
+  function showShot() { renderShotHistory(); switchTab('shot', true); }   /* 兼容旧调用：渲染历史并切到「出图」 */
 
   /* ---------- Tab ---------- */
   /* 文字页是否与当前文档匹配（引擎 + 风格），不匹配就重建 */
@@ -2590,7 +2829,7 @@
     var scope = right ? '.panel.right' : '.panel.left';
     $$(scope + ' .tab').forEach(function (t) { t.classList.toggle('on', t.dataset.tab === name); });
     $$(scope + ' .pane').forEach(function (p) { p.classList.toggle('on', p.id === 'pane' + name.charAt(0).toUpperCase() + name.slice(1)); });
-    if (!right && name === 'icons') renderIcons($('#iconSearchInput') ? $('#iconSearchInput').value : '');
+    if (!right && name === 'icons') { renderIcons($('#iconSearchInput') ? $('#iconSearchInput').value : ''); renderIconTarget(); }
     /* 文字页要跟着「当前是 skills 版式还是图层风格」重建，否则切了风格还显示旧那套 */
     if (!right && name === 'text') buildTextPane();
   }
@@ -2900,6 +3139,7 @@
     buildContentPane();
     buildStylePane();
     buildIconPane();
+    loadImportedIcons();
     mountBgExport();
     if (!SPRITE) loadSprite();
     buildTextPane();
@@ -3209,7 +3449,7 @@
   window.Panels = {
     init: init, afterBoot: afterBoot,
     syncInspector: syncInspector, syncLayers: syncLayers, syncStyles: syncStyles, syncContent: syncContent,
-    syncHist: syncHist, showShot: showShot, syncCanvas: syncCanvas, syncText: syncText, textDirty: textDirty, commit: function () { if (App) App.commit(); },
+    syncHist: syncHist, showShot: showShot, renderShotHistory: renderShotHistory, renderImported: renderImported, syncCanvas: syncCanvas, syncText: syncText, textDirty: textDirty, commit: function () { if (App) App.commit(); },
     smartParse: smartParse
   };
 })();
