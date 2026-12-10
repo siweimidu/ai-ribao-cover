@@ -11,6 +11,8 @@ export const OUT = path.join(ROOT, 'out');
 export const SETTINGS_FILE = path.join(ROOT, 'studio.settings.json');
 export function defaultExportDir() {
   const home = process.env.USERPROFILE || process.env.HOME || ROOT;
+  const desk = path.join(home, 'Desktop');
+  try { if (fs.existsSync(desk)) return desk; } catch (e) { }
   return path.join(home, 'Downloads');
 }
 export function readSettings() {

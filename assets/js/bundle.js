@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T09:00:18.773Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T09:19:07.971Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -5968,13 +5968,22 @@ Promise.all([
     tb.appendChild(x);
   }
 
-  /* 精灵图：一次请求拿到全部 114 个品牌图标（替代 114 次 <img> 请求） */
+  /* 精灵图：一次请求拿到全部品牌图标（替代逐张 <img>）；带版本号，旧缓存不会把图标墙刷成空白 */
   var SPRITE = null;
+  var ICON_VER = 'v13';
   function loadSprite() {
-    fetch('assets/icons/sprite.json', { cache: 'force-cache' })
+    fetch('assets/icons/sprite.json?v=' + ICON_VER, { cache: 'force-cache' })
       .then(function (r) { return r.json(); })
       .then(function (j) {
         SPRITE = j;
+        /* 精灵图本身要能解码，否则退回逐张图标，绝不让图标墙空白 */
+        var probe = new Image();
+        probe.onerror = function () {
+          SPRITE = null;
+          var si3 = document.getElementById('iconSearchInput');
+          if (document.getElementById('iconList')) renderIcons(si3 ? si3.value : '');
+        };
+        probe.src = 'assets/icons/sprite.png?v=' + ICON_VER;
         var si2 = document.getElementById('iconSearchInput');
         if (document.getElementById('iconList')) renderIcons(si2 ? si2.value : '');
       })
@@ -5985,7 +5994,7 @@ Promise.all([
     var c = SPRITE.map[key][0], rr = SPRITE.map[key][1];
     var numW = SPRITE.w - SPRITE.cell, numH = SPRITE.h - SPRITE.cell;
     return {
-      backgroundImage: 'url(assets/icons/sprite.png)',
+      backgroundImage: 'url(assets/icons/sprite.png?v=' + ICON_VER + ')',
       backgroundSize: ((SPRITE.w / SPRITE.cell) * 100) + '% auto',
       backgroundPosition: (numW ? (c / numW) * 100 : 0).toFixed(2) + '% ' + (numH ? (rr / numH) * 100 : 0).toFixed(2) + '%',
       backgroundRepeat: 'no-repeat'
@@ -8471,7 +8480,7 @@ Promise.all([
       });
     });
 
-    fetch('assets/icons.json').then(function (r) { return r.json(); }).then(function (j) {
+    fetch('assets/icons.json?v=' + ICON_VER).then(function (r) { return r.json(); }).then(function (j) {
       ICONS = j.items || [];
       var byName = {};
       ICONS.forEach(function (it) {
