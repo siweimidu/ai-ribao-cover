@@ -313,7 +313,7 @@
     /* 竖画幅没有竖版真源（press 的 9:16 规则只有定位没有字号）：改用正方形真源整幅居中，
        四周留真源底色（letterbox），绝不裁字 */
     var tallDoc = doc.h > doc.w * 1.1;
-    var squareFallback = tallDoc && (sk.layout !== 'swiss');
+    var squareFallback = tallDoc && (sk.layout !== 'swiss' && sk.layout !== 'duo');
     var RR = squareFallback ? '11' : (sk.ratio || doc.ratio);
     var R = CV.skRatioNative(RR);
     var k = squareFallback

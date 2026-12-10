@@ -1892,7 +1892,7 @@
 
   App.exportPng = function (scale) {
     scale = scale || 2;
-    if (App.locked) return;
+    if (App.locked) { App.toast('上一张还在出图，请稍候或刷新页面', ''); return; }
     App.locked = true;
     App.toast('正在出图…', 'wait');
     fetch('api/render', {
@@ -1925,24 +1925,26 @@
   App.exportPngStatic = function (scale) {
     scale = scale || 2;
     if (!window.CV || !CV.exportStatic) { App.toast('浏览器端出图不可用', 'err'); App.locked = false; return; }
-    var t0 = Date.now();
+    var t0 = Date.now(), done = false, timer = null;
+    function finish(err, r) {
+      if (done) return; done = true;
+      if (timer) clearTimeout(timer);
+      App.locked = false;
+      if (err) { App.toast('出图失败：' + ((err && err.message) || err) + '（可再点一次重试）', 'err'); return; }
+      if (!r || !r.save || !r.save.ok) { App.toast('出图失败', 'err'); return; }
+      var size = Math.round(App.doc.w * scale) + '×' + Math.round(App.doc.h * scale);
+      App.recordExport({ name: r.save.name, dir: r.save.dir, size: size, path: '', thumb: r.thumb, blob: r.blob });
+      App.toast('已保存 ' + r.save.name + ' → ' + r.save.dir + '（' + Math.round((Date.now() - t0) / 100) / 10 + 's）', 'ok');
+    }
+    /* 兜底：30s 没结果就解锁并提示重试，绝不让「出图」永久卡死 */
+    timer = setTimeout(function () { finish(new Error('出图超时')); }, 30000);
     App.toast('正在浏览器里出图…（首次要内联字体，约 3–15 秒）', 'wait');
     CV.exportStatic(scale).then(function (blob) {
       var name = (App.slug ? App.slug() : 'cover') + '@' + scale + 'x.png';
       return Promise.all([CV.saveStatic(blob, name), makeThumb(blob)]).then(function (a) {
         return { save: a[0], thumb: a[1], blob: blob };
       });
-    }).then(function (r) {
-      App.locked = false;
-      if (!r || !r.save || !r.save.ok) { App.toast('出图失败', 'err'); return; }
-      var size = Math.round(App.doc.w * scale) + '×' + Math.round(App.doc.h * scale);
-      App.recordExport({ name: r.save.name, dir: r.save.dir, size: size, path: '', thumb: r.thumb, blob: r.blob });
-      App.toast('已保存 ' + r.save.name + ' → ' + r.save.dir + '（' + Math.round((Date.now() - t0) / 100) / 10 + 's，历史已保留，可重新下载）', 'ok');
-    }).catch(function (e) {
-      App.locked = false;
-      App.toast('出图失败：' + e.message + '（已退回导出 JSON）', 'err');
-      App.exportJson();
-    });
+    }).then(function (r) { finish(null, r); }, function (e) { finish(e); });
   };
 
   /* 读图 -> 压到 1600px 宽 -> dataURL，避免 JSON 过大 */

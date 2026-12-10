@@ -208,8 +208,6 @@
   /* 主入口：返回 PNG Blob */
   CV.exportStatic = function (scale) {
     scale = scale || 2;
-    /* 出图前按当前文档重渲染一次画布，杜绝抓到旧版式/旧内容 */
-    try { if (window.App && App.apply) App.apply(); } catch (e) { }
     var stage = stageOf();
     if (!stage) return Promise.reject(new Error('没有可导出的画布'));
     /* 以文档真实画幅为准（不是舞台原生尺寸）：非原生比例下舞台带 scale/translate，

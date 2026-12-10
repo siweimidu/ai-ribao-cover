@@ -360,7 +360,7 @@ function renderCover(data){
        字号两组统一；装不下时改断行，绝不挤压字形。衬底默认不加。 */
     const T = Object.assign({
       headFrac: .170, marginBottom: .014, leftFrac: .018, iconH: .400, iconMaxW: .250,
-      gapFrac: .022, rightFrac: .030, gapK: 1.58,
+      gapFrac: .022, rightFrac: .030, gapK: 1.18,
       strokeFront: .16, strokeHalo: .10,
       wrap: 'never',     // never：按用户给的行照排（默认）| auto：装不下时自动折两行 | always
       plate: 'none'      // 默认不加衬底；可选 paper|white|ink|mist|sepia 或 #rrggbb
@@ -409,6 +409,13 @@ function renderCover(data){
         lines,
         bal: splitBalanced(joinText(lines))
       };
+    });
+    /* 一行能放下就别硬拆两行：合并后仍能以较大字号排一行时，就用一行 */
+    sides.forEach(sd => {
+      if (sd.lines.filter(Boolean).length > 1) {
+        const merged = joinText(sd.lines);
+        if (merged && textW / perFontOf(merged) >= 70) sd.lines = [merged];
+      }
     });
     const fitOf = (lines) => textW / blockPer(lines);
     let pick = 0;

@@ -1,4 +1,4 @@
-/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T10:47:26.493Z */
+/* AI 日报封面工作室 · bundle（自动生成，勿手改） · 2026-12-10T13:17:49.665Z */
 
 /* ==== model.js ==== */
 /* ==========================================================================
@@ -3262,7 +3262,7 @@ CV.SK = {
     /* 竖画幅没有竖版真源（press 的 9:16 规则只有定位没有字号）：改用正方形真源整幅居中，
        四周留真源底色（letterbox），绝不裁字 */
     var tallDoc = doc.h > doc.w * 1.1;
-    var squareFallback = tallDoc && (sk.layout !== 'swiss');
+    var squareFallback = tallDoc && (sk.layout !== 'swiss' && sk.layout !== 'duo');
     var RR = squareFallback ? '11' : (sk.ratio || doc.ratio);
     var R = CV.skRatioNative(RR);
     var k = squareFallback
@@ -4703,7 +4703,7 @@ function renderCover(data){
        字号两组统一；装不下时改断行，绝不挤压字形。衬底默认不加。 */
     const T = Object.assign({
       headFrac: .170, marginBottom: .014, leftFrac: .018, iconH: .400, iconMaxW: .250,
-      gapFrac: .022, rightFrac: .030, gapK: 1.58,
+      gapFrac: .022, rightFrac: .030, gapK: 1.18,
       strokeFront: .16, strokeHalo: .10,
       wrap: 'never',     // never：按用户给的行照排（默认）| auto：装不下时自动折两行 | always
       plate: 'none'      // 默认不加衬底；可选 paper|white|ink|mist|sepia 或 #rrggbb
@@ -4752,6 +4752,13 @@ function renderCover(data){
         lines,
         bal: splitBalanced(joinText(lines))
       };
+    });
+    /* 一行能放下就别硬拆两行：合并后仍能以较大字号排一行时，就用一行 */
+    sides.forEach(sd => {
+      if (sd.lines.filter(Boolean).length > 1) {
+        const merged = joinText(sd.lines);
+        if (merged && textW / perFontOf(merged) >= 70) sd.lines = [merged];
+      }
     });
     const fitOf = (lines) => textW / blockPer(lines);
     let pick = 0;
@@ -5123,8 +5130,6 @@ Promise.all([
   /* 主入口：返回 PNG Blob */
   CV.exportStatic = function (scale) {
     scale = scale || 2;
-    /* 出图前按当前文档重渲染一次画布，杜绝抓到旧版式/旧内容 */
-    try { if (window.App && App.apply) App.apply(); } catch (e) { }
     var stage = stageOf();
     if (!stage) return Promise.reject(new Error('没有可导出的画布'));
     /* 以文档真实画幅为准（不是舞台原生尺寸）：非原生比例下舞台带 scale/translate，
@@ -10628,7 +10633,7 @@ Promise.all([
 
   App.exportPng = function (scale) {
     scale = scale || 2;
-    if (App.locked) return;
+    if (App.locked) { App.toast('上一张还在出图，请稍候或刷新页面', ''); return; }
     App.locked = true;
     App.toast('正在出图…', 'wait');
     fetch('api/render', {
@@ -10661,24 +10666,26 @@ Promise.all([
   App.exportPngStatic = function (scale) {
     scale = scale || 2;
     if (!window.CV || !CV.exportStatic) { App.toast('浏览器端出图不可用', 'err'); App.locked = false; return; }
-    var t0 = Date.now();
+    var t0 = Date.now(), done = false, timer = null;
+    function finish(err, r) {
+      if (done) return; done = true;
+      if (timer) clearTimeout(timer);
+      App.locked = false;
+      if (err) { App.toast('出图失败：' + ((err && err.message) || err) + '（可再点一次重试）', 'err'); return; }
+      if (!r || !r.save || !r.save.ok) { App.toast('出图失败', 'err'); return; }
+      var size = Math.round(App.doc.w * scale) + '×' + Math.round(App.doc.h * scale);
+      App.recordExport({ name: r.save.name, dir: r.save.dir, size: size, path: '', thumb: r.thumb, blob: r.blob });
+      App.toast('已保存 ' + r.save.name + ' → ' + r.save.dir + '（' + Math.round((Date.now() - t0) / 100) / 10 + 's）', 'ok');
+    }
+    /* 兜底：30s 没结果就解锁并提示重试，绝不让「出图」永久卡死 */
+    timer = setTimeout(function () { finish(new Error('出图超时')); }, 30000);
     App.toast('正在浏览器里出图…（首次要内联字体，约 3–15 秒）', 'wait');
     CV.exportStatic(scale).then(function (blob) {
       var name = (App.slug ? App.slug() : 'cover') + '@' + scale + 'x.png';
       return Promise.all([CV.saveStatic(blob, name), makeThumb(blob)]).then(function (a) {
         return { save: a[0], thumb: a[1], blob: blob };
       });
-    }).then(function (r) {
-      App.locked = false;
-      if (!r || !r.save || !r.save.ok) { App.toast('出图失败', 'err'); return; }
-      var size = Math.round(App.doc.w * scale) + '×' + Math.round(App.doc.h * scale);
-      App.recordExport({ name: r.save.name, dir: r.save.dir, size: size, path: '', thumb: r.thumb, blob: r.blob });
-      App.toast('已保存 ' + r.save.name + ' → ' + r.save.dir + '（' + Math.round((Date.now() - t0) / 100) / 10 + 's，历史已保留，可重新下载）', 'ok');
-    }).catch(function (e) {
-      App.locked = false;
-      App.toast('出图失败：' + e.message + '（已退回导出 JSON）', 'err');
-      App.exportJson();
-    });
+    }).then(function (r) { finish(null, r); }, function (e) { finish(e); });
   };
 
   /* 读图 -> 压到 1600px 宽 -> dataURL，避免 JSON 过大 */
